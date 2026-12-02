@@ -88,6 +88,65 @@ public class ChartAnalyzerTests
         Assert.InRange(mark.Center.Y, 98, 102);
     }
 
+    private static readonly Rgb Yellow = Rgb.FromHex("#FFC000");
+
+    [Theory]
+    [InlineData(1.0, 0.0)]   // pie
+    [InlineData(1.0, 0.5)]   // donut
+    [InlineData(1.5, 0.0)]
+    [InlineData(1.5, 0.5)]
+    public void Every_pie_or_donut_slice_and_its_legend_swatch_get_the_same_mark(double s, double hole)
+    {
+        // Excel default pie: 50 / 25 / 15 / 10 %, starting at 12 o'clock.
+        var colors = new[] { Blue, Orange, Gray, Yellow };
+        var sweeps = new[] { 180.0, 90.0, 54.0, 36.0 };
+        var img = TestImage.Blank(S(600, s), S(400, s), new Rgb(255, 255, 255));
+        double start = -90, r = 150 * s;
+        for (int i = 0; i < 4; i++)
+        {
+            img.FillWedge(S(200, s), S(200, s), r, start, sweeps[i], colors[i], r * hole);
+            start += sweeps[i];
+            img.FillRect(S(420, s), S(120 + 40 * i, s), S(7, s), S(7, s), colors[i]);
+        }
+        var result = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new AnalyzerOptions { Scale = s });
+        Assert.Equal(4, result.Legend.Count);
+        for (int i = 0; i < 4; i++)
+        {
+            var swatch = PlacementsIn(result, new RectI(S(420, s), S(120 + 40 * i, s), S(7, s), S(7, s))).Single().Mark;
+            var inPie = PlacementsIn(result, new RectI(S(50, s), S(50, s), S(300, s), S(300, s))).Count(p => p.Mark == swatch);
+            Assert.True(inPie >= 1, $"slice {i} has no mark matching its legend swatch");
+        }
+    }
+
+    [Fact]
+    public void Gray_outline_and_grid_get_no_marks()
+    {
+        // A chart-area border and, separately, a connected plot grid (both in shades named Gray).
+        var img = TestImage.Blank(600, 400, new Rgb(255, 255, 255))
+            .Outline(10, 10, 580, 380, Rgb.FromHex("#BFBFBF"));
+        foreach (var y in new[] { 100, 200, 300 }) img.Line(160, y, 540, y, 1, Rgb.FromHex("#A6A6A6"));
+        foreach (var x in new[] { 250, 350, 450 }) img.Line(x, 60, x, 340, 1, Rgb.FromHex("#A6A6A6"));
+        img.FillRect(60, 120, 40, 260, Blue);
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.All(r.Placements, p => Assert.Equal(SymbolShape.Circle, p.Mark.Shape));
+        Assert.Single(r.Placements);
+    }
+
+    [Fact]
+    public void Photo_like_region_is_reported_as_too_many_colors_quickly()
+    {
+        var img = TestImage.Blank(400, 300, new Rgb(255, 255, 255));
+        var rnd = new Random(42);
+        for (int by = 0; by < 30; by++)
+            for (int bx = 0; bx < 40; bx++)
+                img.FillRect(bx * 10, by * 10, 10, 10, new Rgb((byte)rnd.Next(256), (byte)rnd.Next(256), (byte)rnd.Next(256)));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.True(r.TooManyColors);
+        Assert.Empty(r.Placements);
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"took {sw.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public void Unmapped_and_empty_regions_produce_nothing()
     {

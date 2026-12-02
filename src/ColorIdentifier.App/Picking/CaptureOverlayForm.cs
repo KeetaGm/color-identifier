@@ -62,6 +62,8 @@ public sealed class CaptureOverlayForm : Form
     {
         base.OnShown(e);
         Bounds = new Rectangle(_virtual.X, _virtual.Y, _virtual.Width, _virtual.Height);
+        // Keeps the magnifier out of the symbol overlay's change detection.
+        LayeredWindow.ExcludeFromCapture(this);
         Activate();
         _mouse = PointToClient(Cursor.Position);
         Invalidate();
@@ -80,15 +82,19 @@ public sealed class CaptureOverlayForm : Form
         base.OnKeyDown(e);
     }
 
+    // Results are taken on button-down but the window closes on the matching button-up: closing on
+    // button-down would hand the button-up to the program underneath (e.g. its context menu).
+    private bool _closeOnUp;
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Right) { Close(); return; }
-        if (e.Button != MouseButtons.Left) return;
+        if (e.Button == MouseButtons.Right) { _resultPoint = null; _resultRect = null; _dragStart = null; _closeOnUp = true; return; }
+        if (e.Button != MouseButtons.Left || _closeOnUp) return;
         var p = e.Location;
         if (_mode == Mode.Point)
         {
             _resultPoint = new PointI(p.X + _virtual.X, p.Y + _virtual.Y);
-            Close();
+            _closeOnUp = true;
         }
         else
         {
@@ -98,6 +104,7 @@ public sealed class CaptureOverlayForm : Form
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if (_closeOnUp) { Close(); return; }
         if (_mode != Mode.Rectangle || _dragStart is null || e.Button != MouseButtons.Left) return;
         var r = DragRect(_dragStart.Value, e.Location);
         _resultRect = new RectI(r.X + _virtual.X, r.Y + _virtual.Y, r.Width, r.Height);

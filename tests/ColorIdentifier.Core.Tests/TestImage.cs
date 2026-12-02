@@ -81,6 +81,25 @@ public sealed class TestImage
         return this;
     }
 
+    /// <summary>Pie slice (or donut segment when <paramref name="innerR"/> &gt; 0); angles in degrees, clockwise from 3 o'clock.</summary>
+    public TestImage FillWedge(int cx, int cy, double r, double startDeg, double sweepDeg, Rgb c, double innerR = 0)
+    {
+        for (int y = (int)(cy - r); y <= cy + r; y++)
+            for (int x = (int)(cx - r); x <= cx + r; x++)
+            {
+                double dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.Sqrt(dx * dx + dy * dy);
+                if (d > r || d < innerR) continue;
+                double a = (Math.Atan2(dy, dx) * 180 / Math.PI - startDeg + 720) % 360;
+                if (a < sweepDeg) Set(x, y, c);
+            }
+        return this;
+    }
+
+    /// <summary>1 px rectangle outline.</summary>
+    public TestImage Outline(int x, int y, int w, int h, Rgb c) =>
+        Line(x, y, x + w - 1, y, 1, c).Line(x, y + h - 1, x + w - 1, y + h - 1, 1, c)
+            .Line(x, y, x, y + h - 1, 1, c).Line(x + w - 1, y, x + w - 1, y + h - 1, 1, c);
+
     public PixelImage Build() => new(_w, _h, (Rgb[])_px.Clone());
 
     private void Set(int x, int y, Rgb c)

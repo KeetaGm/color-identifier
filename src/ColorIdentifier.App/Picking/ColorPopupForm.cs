@@ -74,6 +74,8 @@ public sealed class ColorPopupForm : Form
         _current = f;
         f.FormClosed += (_, _) => { if (_current == f) _current = null; f._timer.Dispose(); };
         f.Show();
+        // Keeps the popup out of the symbol overlay's change detection and out of later captures.
+        LayeredWindow.ExcludeFromCapture(f);
         var area = Screen.FromPoint(new Point(screen.X, screen.Y)).WorkingArea;
         int x = screen.X + 16, y = screen.Y + 16;
         if (x + f.Width > area.Right) x = screen.X - 16 - f.Width;

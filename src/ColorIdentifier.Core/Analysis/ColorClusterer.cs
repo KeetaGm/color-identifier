@@ -6,7 +6,9 @@ public sealed record ColorCluster(int Id, Rgb Color, int PixelCount);
 
 /// <param name="Labels">Cluster id per pixel (row-major); -1 = not assigned (anti-aliasing, noise).</param>
 /// <param name="BackgroundId">Id of the cluster with the most pixels; -1 when there are no clusters.</param>
-public sealed record ClusterResult(IReadOnlyList<ColorCluster> Clusters, int[] Labels, int BackgroundId);
+/// <param name="TooManyColors">True when the region has more distinct colors than AnalyzerOptions.MaxColors;
+/// clustering then stops early and returns no clusters.</param>
+public sealed record ClusterResult(IReadOnlyList<ColorCluster> Clusters, int[] Labels, int BackgroundId, bool TooManyColors = false);
 
 /// <summary>Groups pixels into perceptually distinct colors.</summary>
 public static class ColorClusterer
@@ -25,6 +27,8 @@ public static class ColorClusterer
             var lab = ColorSpace.ToLab(color);
             if (!seeds.Any(s => DeltaE.Ciede2000(s.Lab, lab) < o.ClusterDeltaE))
                 seeds.Add((color, lab));
+            if (seeds.Count > o.MaxColors)
+                return new ClusterResult([], Enumerable.Repeat(-1, img.Pixels.Length).ToArray(), -1, TooManyColors: true);
         }
 
         // Every exact color → nearest seed within the threshold, else unassigned.

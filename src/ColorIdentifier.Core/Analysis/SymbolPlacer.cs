@@ -13,22 +13,7 @@ public static class SymbolPlacer
     private static Placement PlaceArea(Region r, SymbolMark m, AnalyzerOptions o)
     {
         int w = r.Bounds.Width, h = r.Bounds.Height;
-        // Chamfer 3-4 distance to the nearest pixel outside the region (outside the bounds counts as outside).
-        var d = new int[w * h];
-        foreach (var p in r.Pixels) d[(p.Y - r.Bounds.Y) * w + (p.X - r.Bounds.X)] = int.MaxValue / 2;
-        int At(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x];
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                if (d[y * w + x] > 0)
-                    d[y * w + x] = Math.Min(d[y * w + x], Math.Min(
-                        Math.Min(At(x - 1, y) + 3, At(x, y - 1) + 3),
-                        Math.Min(At(x - 1, y - 1) + 4, At(x + 1, y - 1) + 4)));
-        for (int y = h - 1; y >= 0; y--)
-            for (int x = w - 1; x >= 0; x--)
-                if (d[y * w + x] > 0)
-                    d[y * w + x] = Math.Min(d[y * w + x], Math.Min(
-                        Math.Min(At(x + 1, y) + 3, At(x, y + 1) + 3),
-                        Math.Min(At(x + 1, y + 1) + 4, At(x - 1, y + 1) + 4)));
+        var d = Chamfer.Distance(r.Bounds, r.Pixels);
 
         // Deepest point; ties go to the one nearest the bounds' center.
         double cx = (w - 1) / 2.0, cy = (h - 1) / 2.0;
@@ -42,7 +27,7 @@ public static class SymbolPlacer
                 if (v > best || (v == best && v > 0 && tie < bestTie)) { best = v; bestTie = tie; bx = x; by = y; }
             }
 
-        double radius = best / 3.0;
+        double radius = (double)best / Chamfer.Unit;
         int size = Math.Clamp((int)Math.Round(2 * radius * 0.8), o.Len(o.MinSymbol), o.Len(o.MaxSymbol));
         return new Placement(new PointI(r.Bounds.X + bx, r.Bounds.Y + by), size, m);
     }

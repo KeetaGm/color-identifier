@@ -7,9 +7,9 @@ public enum RegionKind { Area, Line }
 public sealed record Region(int ClusterId, RegionKind Kind, RectI Bounds, IReadOnlyList<PointI> Pixels);
 
 /// <summary>
-/// Finds connected same-color regions and keeps only chart marks: filled areas (bars, slices, legend swatches)
-/// and long thin lines (series lines, legend line samples). Drops long 1 px straight lines (gridlines, axes,
-/// borders), anti-aliasing fringes, text and noise.
+/// Finds connected same-color regions and keeps only chart marks: long thin lines (series lines, legend line
+/// samples) and areas deep enough not to be text (bars, pie slices, legend swatches). Drops long 1 px straight
+/// runs (gridlines, axes, borders, outlines), anti-aliasing fringes, text and noise.
 /// </summary>
 public static class RegionFinder
 {
@@ -17,12 +17,14 @@ public static class RegionFinder
 
     public static IReadOnlyList<Region> Find(ClusterResult c, int width, int height, AnalyzerOptions o)
     {
-        var (components, compOf) = Components(c, width, height);
         int hairline = Math.Max(1, (int)Math.Round(o.Scale));
         int minArea = o.Count(o.MinAreaPixels);
+        int minDepth = o.Len(o.MinAreaDepth);
         int minLine = o.Len(o.MinLineLength);
         int maxThick = o.Len(o.MaxLineThickness);
         int longHairline = o.Len(o.LongHairlineLength);
+        var labels = WithoutHairlineRuns(c, width, height, hairline, longHairline);
+        var (components, compOf) = Components(labels, c.BackgroundId, width, height);
         var ink = InkStrength(c);
 
         var result = new List<Region>();
@@ -35,26 +37,60 @@ public static class RegionFinder
                 if (Math.Max(w, h) >= longHairline) continue;                  // gridline, axis, border
                 if (IsFringe(id, components, compOf, width, height, ink)) continue; // anti-aliasing beside a core
             }
-            if (n >= minArea && (double)n / (w * h) >= o.MinAreaFill)
-                result.Add(new Region(comp.Label, RegionKind.Area, comp.Bounds, comp.Pixels));
-            else if (Math.Max(w, h) >= minLine && (double)n / Math.Max(w, h) <= maxThick)
+            if (Math.Max(w, h) >= minLine && (double)n / Math.Max(w, h) <= maxThick)
                 result.Add(new Region(comp.Label, RegionKind.Line, comp.Bounds, comp.Pixels));
+            else if (n >= minArea && Chamfer.Distance(comp.Bounds, comp.Pixels).Max() >= minDepth * Chamfer.Unit)
+                result.Add(new Region(comp.Label, RegionKind.Area, comp.Bounds, comp.Pixels));
         }
         return result;
     }
 
-    /// <summary>4-connected components of same-label pixels, excluding background and unassigned pixels.</summary>
-    private static (List<Component>, int[]) Components(ClusterResult c, int width, int height)
+    /// <summary>
+    /// Copy of the labels with straight horizontal/vertical runs at most <paramref name="hairline"/> thick and at
+    /// least <paramref name="longRun"/> long removed: borders, outlines and grids, even when they connect.
+    /// </summary>
+    private static int[] WithoutHairlineRuns(ClusterResult c, int width, int height, int hairline, int longRun)
     {
-        var labels = c.Labels;
-        var compOf = new int[labels.Length];
+        var src = c.Labels;
+        var hRun = new int[src.Length];
+        var vRun = new int[src.Length];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width;)
+            {
+                int i = y * width + x, end = x;
+                while (end < width && src[y * width + end] == src[i]) end++;
+                for (int k = x; k < end; k++) hRun[y * width + k] = end - x;
+                x = end;
+            }
+        for (int x = 0; x < width; x++)
+            for (int y = 0; y < height;)
+            {
+                int i = y * width + x, end = y;
+                while (end < height && src[end * width + x] == src[i]) end++;
+                for (int k = y; k < end; k++) vRun[k * width + x] = end - y;
+                y = end;
+            }
+
+        var labels = (int[])src.Clone();
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels[i] < 0 || labels[i] == c.BackgroundId) continue;
+            if ((hRun[i] >= longRun && vRun[i] <= hairline) || (vRun[i] >= longRun && hRun[i] <= hairline))
+                labels[i] = -1;
+        }
+        return labels;
+    }
+
+    /// <summary>4-connected components of same-label pixels, excluding background and unassigned pixels.</summary>
+    private static (List<Component>, int[]) Components(int[] labels, int backgroundId, int width, int height)
+    {        var compOf = new int[labels.Length];
         Array.Fill(compOf, -1);
         var components = new List<Component>();
         var queue = new Queue<int>();
         for (int start = 0; start < labels.Length; start++)
         {
             int label = labels[start];
-            if (compOf[start] >= 0 || label < 0 || label == c.BackgroundId) continue;
+            if (compOf[start] >= 0 || label < 0 || label == backgroundId) continue;
 
             int id = components.Count;
             var pixels = new List<PointI>();

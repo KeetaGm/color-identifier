@@ -15,6 +15,19 @@ public sealed class SettingsStore(string path)
 
     public AppSettings Load()
     {
+        try
+        {
+            return LoadCore();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // e.g. duplicate keys in a hand-edited file; a broken file must never stop the app.
+            return AppSettings.CreateDefault();
+        }
+    }
+
+    private AppSettings LoadCore()
+    {
         var s = AppSettings.CreateDefault();
         JsonNode? root;
         try

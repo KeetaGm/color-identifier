@@ -10,7 +10,10 @@ public sealed record AnalyzerOptions
     public double ClusterDeltaE { get; init; } = 5;
     public int MinSeedPixels { get; init; } = 20;
     public int MinAreaPixels { get; init; } = 30;
-    public double MinAreaFill { get; init; } = 0.6;
+    /// <summary>An area must reach at least this far (px) from its edge; text strokes are 1–2 px deep.</summary>
+    public int MinAreaDepth { get; init; } = 3;
+    /// <summary>More distinct colors than this means a photo or gradient, not a chart.</summary>
+    public int MaxColors { get; init; } = 60;
     public int MinLineLength { get; init; } = 18;
     public int MaxLineThickness { get; init; } = 6;
     /// <summary>1 px lines at least this long are gridlines, axes or borders and get no symbol.</summary>

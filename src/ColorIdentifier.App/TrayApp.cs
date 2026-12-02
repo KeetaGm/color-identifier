@@ -141,6 +141,11 @@ public sealed class TrayApp : ApplicationContext
             try { result = ChartAnalyzer.Analyze(image, _settings.Symbols, options); }
             finally { Cursor.Current = Cursors.Default; }
 
+            if (result.TooManyColors)
+            {
+                ShowBalloon("กรอบนี้มีสีมากเกินไป (เช่น มีรูปภาพ) ลองลากกรอบให้พอดีกับกราฟ", ToolTipIcon.Info);
+                return;
+            }
             if (result.Placements.Count == 0)
             {
                 ShowBalloon("ไม่พบสีที่ต้องแปะในกรอบนี้", ToolTipIcon.Info);

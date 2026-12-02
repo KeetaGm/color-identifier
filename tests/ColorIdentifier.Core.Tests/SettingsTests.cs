@@ -71,4 +71,17 @@ public class SettingsTests
         Assert.Equal("Ctrl+Alt+C", partial.PickColor.ToString());         // bad parts → default
         Assert.Equal(12, partial.Symbols.Count);                          // missing colors filled
     }
+
+    [Theory]
+    [InlineData("""{"PickColor":"Ctrl+Alt+C","PickColor":"Ctrl+Alt+X"}""")]
+    [InlineData("""{"Symbols":{"Red":"Star","Red":"Square"}}""")]
+    public void Store_survives_duplicate_keys(string json)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json);
+        var s = new SettingsStore(path).Load();
+        Assert.Equal(12, s.Symbols.Count);
+        Assert.NotNull(s.PickColor);
+    }
 }
