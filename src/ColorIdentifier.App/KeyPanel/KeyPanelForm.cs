@@ -52,7 +52,7 @@ public sealed class KeyPanelForm : Form
     }
 
     private double DpiScale => DeviceDpi / 96.0;
-    private int Px(double v) => (int)Math.Round(v * Scale);
+    private int Px(double v) => (int)Math.Round(v * DpiScale);
     private int HeaderHeight => Px(28);
     private int RowHeight => Px(26);
 
