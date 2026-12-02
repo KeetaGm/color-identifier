@@ -14,6 +14,18 @@
     <AssemblyName>ColorIdentifier</AssemblyName>
     <RootNamespace>ColorIdentifier.App</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>ตัวช่วยบอกสี</Product>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="ColorIdentifier.app.ico" />
+  </ItemGroup>
 
 </Project>

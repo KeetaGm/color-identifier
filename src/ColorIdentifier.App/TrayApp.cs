@@ -2,6 +2,7 @@ using ColorIdentifier.App.Capture;
 using ColorIdentifier.App.KeyPanel;
 using ColorIdentifier.App.Native;
 using ColorIdentifier.App.Picking;
+using ColorIdentifier.App.SettingsUi;
 using ColorIdentifier.App.Symbols;
 using ColorIdentifier.Core.Analysis;
 using ColorIdentifier.Core.Naming;
@@ -38,7 +39,7 @@ public sealed class TrayApp : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = LoadAppIcon(),
             Text = AppTitle,
             ContextMenuStrip = menu,
             Visible = true,
@@ -46,8 +47,15 @@ public sealed class TrayApp : ApplicationContext
         _tray.DoubleClick += (_, _) => PickColor();
 
         _hotkeys.Pressed += OnHotkey;
-        RegisterHotkeys();
+        bool hotkeysOk = RegisterHotkeys();
         if (_settings.KeyPanel.Visible) KeyPanel.Show();
+        if (!hotkeysOk)
+        {
+            // Open settings once the message loop is running.
+            var once = new System.Windows.Forms.Timer { Interval = 500 };
+            once.Tick += (_, _) => { once.Dispose(); OpenSettings(); };
+            once.Start();
+        }
     }
 
     public void ReloadSettings(AppSettings s)
@@ -184,7 +192,38 @@ public sealed class TrayApp : ApplicationContext
         }
     }
 
-    private void OpenSettings() { }
+    private void OpenSettings()
+    {
+        if (_busy) return;
+        _busy = true;
+        AppSettings? edited;
+        try
+        {
+            // Our own hotkeys would swallow key combos typed into the hotkey boxes.
+            _hotkeys.UnregisterAll();
+            edited = SettingsForm.Edit(_settings);
+            if (edited is not null)
+            {
+                edited.KeyPanel.Visible = _keyPanel?.Visible == true;
+                edited.KeyPanel.X = _keyPanel?.Left ?? edited.KeyPanel.X;
+                edited.KeyPanel.Y = _keyPanel?.Top ?? edited.KeyPanel.Y;
+                _settings = edited;
+                SaveSettings();
+                ReloadSettings(edited);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+        if (!RegisterHotkeys() && edited is not null) OpenSettings();
+    }
+
+    private static Icon LoadAppIcon()
+    {
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("ColorIdentifier.app.ico");
+        return stream is null ? SystemIcons.Application : new Icon(stream, SystemInformation.SmallIconSize);
+    }
 
     private void ShowBalloon(string text, ToolTipIcon icon) => _tray.ShowBalloonTip(5000, AppTitle, text, icon);
 

@@ -41,7 +41,7 @@ public sealed class HotkeyManager : NativeWindow, IDisposable
         base.WndProc(ref m);
     }
 
-    private void UnregisterAll()
+    public void UnregisterAll()
     {
         foreach (var id in _registered) NativeMethods.UnregisterHotKey(Handle, id);
         _registered.Clear();

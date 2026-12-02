@@ -22,6 +22,20 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Clone_is_independent()
+    {
+        var s = AppSettings.CreateDefault();
+        var c = s.Clone();
+        c.Symbols[BasicColor.Red] = SymbolShape.Star;
+        c.KeyPanel.Opacity = 0.5;
+        c.DetailLevel = DetailLevel.Named;
+        Assert.Equal(SymbolShape.Square, s.Symbols[BasicColor.Red]);
+        Assert.Equal(0.9, s.KeyPanel.Opacity);
+        Assert.Equal(DetailLevel.Basic, s.DetailLevel);
+        Assert.Equal(s.PickColor, c.PickColor);
+    }
+
+    [Fact]
     public void Hotkey_parse_roundtrip()
     {
         Assert.True(Hotkey.TryParse("Alt+Ctrl+F5", out var h));

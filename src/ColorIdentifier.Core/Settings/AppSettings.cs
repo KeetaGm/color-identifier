@@ -27,6 +27,24 @@ public sealed class AppSettings
 
     public static AppSettings CreateDefault() => new();
 
+    /// <summary>A deep copy, for editing in the settings window without touching the live settings.</summary>
+    public AppSettings Clone() => new()
+    {
+        PickColor = PickColor,
+        MarkSymbols = MarkSymbols,
+        ToggleKeyPanel = ToggleKeyPanel,
+        DetailLevel = DetailLevel,
+        Symbols = new Dictionary<BasicColor, SymbolShape?>(Symbols),
+        KeyPanel = new KeyPanelSettings
+        {
+            Visible = KeyPanel.Visible,
+            X = KeyPanel.X,
+            Y = KeyPanel.Y,
+            Opacity = KeyPanel.Opacity,
+            Collapsed = KeyPanel.Collapsed,
+        },
+    };
+
     public static Dictionary<BasicColor, SymbolShape?> DefaultSymbols() => new()
     {
         [BasicColor.Red] = SymbolShape.Square,
