@@ -66,8 +66,9 @@ public static class ScreenCapture
     {
         var bmp = new Bitmap(Math.Max(1, area.Width), Math.Max(1, area.Height), PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
-        g.CopyFromScreen(area.X, area.Y, 0, 0, new Size(area.Width, area.Height),
-            CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+        // CopyFromScreen rejects SourceCopy|CaptureBlt; with DWM composition plain SourceCopy
+        // already includes layered windows (ours are excluded via WDA_EXCLUDEFROMCAPTURE).
+        g.CopyFromScreen(area.X, area.Y, 0, 0, new Size(area.Width, area.Height), CopyPixelOperation.SourceCopy);
         return bmp;
     }
 }
