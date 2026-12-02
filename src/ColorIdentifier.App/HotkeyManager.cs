@@ -41,6 +41,9 @@ public sealed class HotkeyManager : NativeWindow, IDisposable
         base.WndProc(ref m);
     }
 
+    // NativeWindow's default swallows exceptions thrown by handlers; report them like any UI error.
+    protected override void OnThreadException(Exception e) => Application.OnThreadException(e);
+
     public void UnregisterAll()
     {
         foreach (var id in _registered) NativeMethods.UnregisterHotKey(Handle, id);

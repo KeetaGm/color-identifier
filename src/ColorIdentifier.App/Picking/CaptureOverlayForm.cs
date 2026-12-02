@@ -84,7 +84,7 @@ public sealed class CaptureOverlayForm : Form
     {
         if (e.Button == MouseButtons.Right) { Close(); return; }
         if (e.Button != MouseButtons.Left) return;
-        var p = CurrentClientPoint();
+        var p = e.Location;
         if (_mode == Mode.Point)
         {
             _resultPoint = new PointI(p.X + _virtual.X, p.Y + _virtual.Y);
@@ -99,14 +99,14 @@ public sealed class CaptureOverlayForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         if (_mode != Mode.Rectangle || _dragStart is null || e.Button != MouseButtons.Left) return;
-        var r = DragRect(_dragStart.Value, CurrentClientPoint());
+        var r = DragRect(_dragStart.Value, e.Location);
         _resultRect = new RectI(r.X + _virtual.X, r.Y + _virtual.Y, r.Width, r.Height);
         Close();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        _mouse = CurrentClientPoint();
+        _mouse = e.Location;
         var now = CurrentDecorationBounds();
         Invalidate(Rectangle.Union(_lastDrawn, now));
         _lastDrawn = now;
@@ -121,7 +121,8 @@ public sealed class CaptureOverlayForm : Form
         else DrawHint(g);
     }
 
-    private Point CurrentClientPoint() => PointToClient(Cursor.Position);
+    // Mouse handlers use the event's own coordinates: Cursor.Position may have moved on by the
+    // time a message is handled. With Per-Monitor V2 and no autoscaling, client pixels = screen pixels.
 
     private Rectangle CurrentDecorationBounds()
     {
