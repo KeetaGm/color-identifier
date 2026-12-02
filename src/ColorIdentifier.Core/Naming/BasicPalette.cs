@@ -27,4 +27,7 @@ public static class BasicPalette
         return table.SelectMany(t => t.Item2.Select(h => (t.Item1, Rgb.FromHex(h)))).ToArray();
     }
 
+    /// <summary>The first (most typical) reference color of a basic color, used for swatches.</summary>
+    public static Rgb Representative(BasicColor c) => Points.First(p => p.Name == c).Color;
+
 }

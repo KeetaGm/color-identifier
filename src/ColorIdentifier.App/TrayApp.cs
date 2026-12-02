@@ -1,4 +1,5 @@
 using ColorIdentifier.App.Capture;
+using ColorIdentifier.App.KeyPanel;
 using ColorIdentifier.App.Native;
 using ColorIdentifier.App.Picking;
 using ColorIdentifier.App.Symbols;
@@ -20,6 +21,7 @@ public sealed class TrayApp : ApplicationContext
     private bool _busy;
     private SymbolOverlayForm? _overlay;
     private EscKeyWatcher? _esc;
+    private KeyPanelForm? _keyPanel;
 
     public TrayApp()
     {
@@ -45,9 +47,14 @@ public sealed class TrayApp : ApplicationContext
 
         _hotkeys.Pressed += OnHotkey;
         RegisterHotkeys();
+        if (_settings.KeyPanel.Visible) KeyPanel.Show();
     }
 
-    public void ReloadSettings(AppSettings s) => _settings = s;
+    public void ReloadSettings(AppSettings s)
+    {
+        _settings = s;
+        _keyPanel?.ApplySettings(s);
+    }
 
     private void OnHotkey(HotkeyAction action)
     {
@@ -105,9 +112,15 @@ public sealed class TrayApp : ApplicationContext
         {
             RectI region;
             PixelImage image;
+            bool panelWasVisible = _keyPanel?.Visible == true;
             using (var frozen = ScreenCapture.CaptureVirtualScreen())
             {
-                if (CaptureOverlayForm.PickRectangle(frozen) is not { } picked) return;
+                // The panel is excluded from captures, but it would sit above the selection window.
+                if (panelWasVisible) _keyPanel!.Hide();
+                RectI? pickedOrNull;
+                try { pickedOrNull = CaptureOverlayForm.PickRectangle(frozen); }
+                finally { if (panelWasVisible) _keyPanel!.Show(); }
+                if (pickedOrNull is not { } picked) return;
                 if (picked.Width < 10 || picked.Height < 10) return;
                 region = picked;
                 var origin = CoordinateMap.ToImage(new PointI(region.X, region.Y), ScreenCapture.VirtualScreen);
@@ -147,7 +160,29 @@ public sealed class TrayApp : ApplicationContext
 
     private void ClearSymbols() => _overlay?.Close();
 
-    private void ToggleKeyPanel() { }
+    private void ToggleKeyPanel()
+    {
+        var panel = KeyPanel;
+        if (panel.Visible) panel.Hide();
+        else panel.Show();
+        _settings.KeyPanel.Visible = panel.Visible;
+        SaveSettings();
+    }
+
+    private KeyPanelForm KeyPanel => _keyPanel ??= new KeyPanelForm(_settings, kp =>
+    {
+        _settings.KeyPanel = kp;
+        SaveSettings();
+    });
+
+    private void SaveSettings()
+    {
+        try { _store.Save(_settings); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowBalloon("บันทึกการตั้งค่าไม่สำเร็จ", ToolTipIcon.Warning);
+        }
+    }
 
     private void OpenSettings() { }
 
@@ -157,6 +192,7 @@ public sealed class TrayApp : ApplicationContext
     {
         _overlay?.Close();
         _esc?.Dispose();
+        _keyPanel?.Dispose();
         _hotkeys.Dispose();
         _tray.Visible = false;
         _tray.Dispose();

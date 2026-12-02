@@ -52,6 +52,14 @@ public class ColorNamerTests
     }
 
     [Fact]
+    public void Representative_color_names_back_to_itself()
+    {
+        foreach (var c in Enum.GetValues<BasicColor>())
+            Assert.Equal(c, ColorNamer.Basic(BasicPalette.Representative(c)));
+        Assert.Equal(Rgb.FromHex("#FF0000"), BasicPalette.Representative(BasicColor.Red));
+    }
+
+    [Fact]
     public void Thai_names()
         => Assert.Equal("แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง ชมพู น้ำตาล เทา ดำ ขาว",
             string.Join(" ", Enum.GetValues<BasicColor>().Select(b => b.Thai())));
