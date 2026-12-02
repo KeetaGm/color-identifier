@@ -13,6 +13,8 @@ public sealed record AnalyzerOptions
     public double MinAreaFill { get; init; } = 0.6;
     public int MinLineLength { get; init; } = 18;
     public int MaxLineThickness { get; init; } = 6;
+    /// <summary>1 px lines at least this long are gridlines, axes or borders and get no symbol.</summary>
+    public int LongHairlineLength { get; init; } = 60;
     public int LineSpacing { get; init; } = 90;
     public int MinSymbol { get; init; } = 10;
     public int MaxSymbol { get; init; } = 28;

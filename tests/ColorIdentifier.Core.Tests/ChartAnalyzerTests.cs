@@ -70,6 +70,25 @@ public class ChartAnalyzerTests
     }
 
     [Fact]
+    public void Antialiased_legend_line_with_1px_core_gets_a_mark_but_long_hairlines_do_not()
+    {
+        // Pixel rows copied from an anti-aliased 2.25 px legend sample: blend / solid core / blend.
+        var navy = Rgb.FromHex("#1F3864");
+        var img = TestImage.Blank(400, 200, new Rgb(255, 255, 255))
+            .Line(0, 50, 399, 50, 1, Rgb.FromHex("#D9D9D9"))      // long gridline
+            .Line(0, 150, 399, 150, 1, navy)                        // long 1 px line in a series color (axis/border)
+            .FillRect(100, 99, 21, 1, Rgb.FromHex("#8F9BB1"))
+            .FillRect(100, 100, 21, 1, navy)
+            .FillRect(100, 101, 21, 1, Rgb.FromHex("#576A8B"))
+            .Build();
+        var r = ChartAnalyzer.Analyze(img, AppSettings.CreateDefault().Symbols, new());
+        var mark = Assert.Single(r.Placements);
+        Assert.Equal(new SymbolMark(SymbolShape.Circle, true, null), mark.Mark);
+        Assert.InRange(mark.Center.X, 100, 120);
+        Assert.InRange(mark.Center.Y, 98, 102);
+    }
+
+    [Fact]
     public void Unmapped_and_empty_regions_produce_nothing()
     {
         var map = AppSettings.CreateDefault().Symbols;
