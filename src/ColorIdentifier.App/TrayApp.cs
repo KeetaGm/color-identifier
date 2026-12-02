@@ -1,5 +1,7 @@
 using ColorIdentifier.App.Capture;
+using ColorIdentifier.App.Native;
 using ColorIdentifier.App.Picking;
+using ColorIdentifier.App.Symbols;
 using ColorIdentifier.Core.Analysis;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Settings;
@@ -16,6 +18,8 @@ public sealed class TrayApp : ApplicationContext
     private readonly HotkeyManager _hotkeys = new();
     private AppSettings _settings;
     private bool _busy;
+    private SymbolOverlayForm? _overlay;
+    private EscKeyWatcher? _esc;
 
     public TrayApp()
     {
@@ -92,9 +96,56 @@ public sealed class TrayApp : ApplicationContext
         }
     }
 
-    private void MarkSymbols() { }
+    private void MarkSymbols()
+    {
+        if (_overlay is not null) { ClearSymbols(); return; }
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            RectI region;
+            PixelImage image;
+            using (var frozen = ScreenCapture.CaptureVirtualScreen())
+            {
+                if (CaptureOverlayForm.PickRectangle(frozen) is not { } picked) return;
+                if (picked.Width < 10 || picked.Height < 10) return;
+                region = picked;
+                var origin = CoordinateMap.ToImage(new PointI(region.X, region.Y), ScreenCapture.VirtualScreen);
+                image = ScreenCapture.ToPixelImage(frozen, new RectI(origin.X, origin.Y, region.Width, region.Height));
+            }
 
-    private void ClearSymbols() { }
+            var options = new AnalyzerOptions { Scale = ScreenCapture.ScaleAt(region) };
+            AnalysisResult result;
+            Cursor.Current = Cursors.WaitCursor;
+            try { result = ChartAnalyzer.Analyze(image, _settings.Symbols, options); }
+            finally { Cursor.Current = Cursors.Default; }
+
+            if (result.Placements.Count == 0)
+            {
+                ShowBalloon("ไม่พบสีที่ต้องแปะในกรอบนี้", ToolTipIcon.Info);
+                return;
+            }
+
+            var overlay = new SymbolOverlayForm(region, result, image);
+            overlay.FormClosed += (_, _) =>
+            {
+                if (_overlay != overlay) return;
+                _overlay = null;
+                _esc?.Dispose();
+                _esc = null;
+            };
+            _overlay = overlay;
+            _esc = new EscKeyWatcher();
+            _esc.EscPressed += ClearSymbols;
+            overlay.Show();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ClearSymbols() => _overlay?.Close();
 
     private void ToggleKeyPanel() { }
 
@@ -104,6 +155,8 @@ public sealed class TrayApp : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        _overlay?.Close();
+        _esc?.Dispose();
         _hotkeys.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
