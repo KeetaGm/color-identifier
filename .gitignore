@@ -482,3 +482,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Our WinForms project folder matches the *.app rule above
+!/src/ColorIdentifier.App/

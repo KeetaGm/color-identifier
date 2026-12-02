@@ -1,0 +1,112 @@
+using ColorIdentifier.App.Capture;
+using ColorIdentifier.App.Picking;
+using ColorIdentifier.Core.Analysis;
+using ColorIdentifier.Core.Naming;
+using ColorIdentifier.Core.Settings;
+
+namespace ColorIdentifier.App;
+
+/// <summary>Background app living in the notification area; owns hotkeys and all modes.</summary>
+public sealed class TrayApp : ApplicationContext
+{
+    private const string AppTitle = "ตัวช่วยบอกสี";
+
+    private readonly SettingsStore _store = new(SettingsStore.DefaultPath);
+    private readonly NotifyIcon _tray;
+    private readonly HotkeyManager _hotkeys = new();
+    private AppSettings _settings;
+    private bool _busy;
+
+    public TrayApp()
+    {
+        _settings = _store.Load();
+
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("ดูสี", null, (_, _) => PickColor());
+        menu.Items.Add("แปะสัญลักษณ์", null, (_, _) => MarkSymbols());
+        menu.Items.Add("ลบสัญลักษณ์", null, (_, _) => ClearSymbols());
+        menu.Items.Add("แสดง/ซ่อนแผงสัญลักษณ์", null, (_, _) => ToggleKeyPanel());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("ตั้งค่า…", null, (_, _) => OpenSettings());
+        menu.Items.Add("ออก", null, (_, _) => ExitThread());
+
+        _tray = new NotifyIcon
+        {
+            Icon = SystemIcons.Application,
+            Text = AppTitle,
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        _tray.DoubleClick += (_, _) => PickColor();
+
+        _hotkeys.Pressed += OnHotkey;
+        RegisterHotkeys();
+    }
+
+    public void ReloadSettings(AppSettings s) => _settings = s;
+
+    private void OnHotkey(HotkeyAction action)
+    {
+        switch (action)
+        {
+            case HotkeyAction.PickColor: PickColor(); break;
+            case HotkeyAction.MarkSymbols: MarkSymbols(); break;
+            case HotkeyAction.ToggleKeyPanel: ToggleKeyPanel(); break;
+        }
+    }
+
+    /// <returns>True when every hotkey was registered.</returns>
+    private bool RegisterHotkeys()
+    {
+        var failed = _hotkeys.RegisterAll(_settings);
+        if (failed.Count == 0) return true;
+        var names = string.Join(", ", failed.Select(a => HotkeyOf(a).ToString()));
+        ShowBalloon($"คีย์ลัด {names} ถูกโปรแกรมอื่นใช้อยู่ กรุณาตั้งใหม่", ToolTipIcon.Warning);
+        return false;
+    }
+
+    private Hotkey HotkeyOf(HotkeyAction a) => a switch
+    {
+        HotkeyAction.PickColor => _settings.PickColor,
+        HotkeyAction.MarkSymbols => _settings.MarkSymbols,
+        _ => _settings.ToggleKeyPanel,
+    };
+
+    private void PickColor()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            using var frozen = ScreenCapture.CaptureVirtualScreen();
+            if (CaptureOverlayForm.PickPoint(frozen) is not { } screen) return;
+            var p = CoordinateMap.ToImage(screen, ScreenCapture.VirtualScreen);
+            if (p.X < 0 || p.Y < 0 || p.X >= frozen.Width || p.Y >= frozen.Height) return;
+            var px = frozen.GetPixel(p.X, p.Y);
+            var color = new Core.Colors.Rgb(px.R, px.G, px.B);
+            ColorPopupForm.ShowAt(screen, color, ColorNamer.Describe(color, _settings.DetailLevel));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void MarkSymbols() { }
+
+    private void ClearSymbols() { }
+
+    private void ToggleKeyPanel() { }
+
+    private void OpenSettings() { }
+
+    private void ShowBalloon(string text, ToolTipIcon icon) => _tray.ShowBalloonTip(5000, AppTitle, text, icon);
+
+    protected override void ExitThreadCore()
+    {
+        _hotkeys.Dispose();
+        _tray.Visible = false;
+        _tray.Dispose();
+        base.ExitThreadCore();
+    }
+}
