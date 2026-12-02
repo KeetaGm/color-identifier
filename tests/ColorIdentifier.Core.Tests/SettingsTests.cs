@@ -1,0 +1,60 @@
+using ColorIdentifier.Core.Naming;
+using ColorIdentifier.Core.Settings;
+using ColorIdentifier.Core.Symbols;
+
+namespace ColorIdentifier.Core.Tests;
+
+public class SettingsTests
+{
+    [Fact]
+    public void Defaults_match_spec()
+    {
+        var s = AppSettings.CreateDefault();
+        Assert.Equal("Ctrl+Alt+C", s.PickColor.ToString());
+        Assert.Equal("Ctrl+Alt+S", s.MarkSymbols.ToString());
+        Assert.Equal("Ctrl+Alt+L", s.ToggleKeyPanel.ToString());
+        Assert.Equal(DetailLevel.Basic, s.DetailLevel);
+        Assert.Equal(SymbolShape.Square, s.Symbols[BasicColor.Red]);
+        Assert.Equal(SymbolShape.Plus, s.Symbols[BasicColor.Gray]);
+        Assert.Null(s.Symbols[BasicColor.Black]);
+        Assert.Null(s.Symbols[BasicColor.White]);
+        Assert.Empty(s.Validate());
+    }
+
+    [Fact]
+    public void Hotkey_parse_roundtrip()
+    {
+        Assert.True(Hotkey.TryParse("Alt+Ctrl+F5", out var h));
+        Assert.Equal("Ctrl+Alt+F5", h!.ToString());
+        Assert.False(Hotkey.TryParse("Ctrl+", out _));
+    }
+
+    [Fact]
+    public void Validate_rejects_duplicates_and_bare_keys()
+    {
+        var s = AppSettings.CreateDefault();
+        s.Symbols[BasicColor.Green] = SymbolShape.Square;          // same as red
+        s.MarkSymbols = s.PickColor;                                // duplicate hotkey
+        s.ToggleKeyPanel = new Hotkey(KeyModifiers.Shift, 0x41);    // no Ctrl/Alt/Win
+        Assert.Equal(3, s.Validate().Count);
+    }
+
+    [Fact]
+    public void Store_roundtrip_and_survives_bad_files()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "settings.json");
+        var store = new SettingsStore(path);
+        Assert.Equal("Ctrl+Alt+C", store.Load().PickColor.ToString());   // no file → defaults
+        var s = AppSettings.CreateDefault();
+        s.DetailLevel = DetailLevel.NamedWithHex;
+        store.Save(s);                                                    // creates the folder
+        Assert.Equal(DetailLevel.NamedWithHex, store.Load().DetailLevel);
+        File.WriteAllText(path, "{ not json");
+        Assert.Equal(DetailLevel.Basic, store.Load().DetailLevel);        // broken JSON → defaults
+        File.WriteAllText(path, """{"DetailLevel":"NamedWithHex","PickColor":"Banana"}""");
+        var partial = store.Load();
+        Assert.Equal(DetailLevel.NamedWithHex, partial.DetailLevel);      // good parts kept
+        Assert.Equal("Ctrl+Alt+C", partial.PickColor.ToString());         // bad parts → default
+        Assert.Equal(12, partial.Symbols.Count);                          // missing colors filled
+    }
+}
