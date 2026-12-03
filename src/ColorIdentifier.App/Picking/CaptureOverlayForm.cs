@@ -1,33 +1,42 @@
 using System.Drawing.Drawing2D;
 using ColorIdentifier.App.Capture;
 using ColorIdentifier.App.Native;
+using System.Drawing.Text;
 using ColorIdentifier.Core.Analysis;
+using ColorIdentifier.Core.Colors;
 
 namespace ColorIdentifier.App.Picking;
 
 /// <summary>
 /// Full-virtual-screen window showing a frozen screenshot, used to pick a point or drag a rectangle.
-/// Clicks land on this window, never on the programs underneath.
+/// In point mode a card beside the cursor shows a magnifier and the name of the color under the cursor,
+/// updated live as the mouse moves. Clicks land on this window, never on the programs underneath.
 /// </summary>
 public sealed class CaptureOverlayForm : Form
 {
     public enum Mode { Point, Rectangle }
 
-    private const int MagnifierSize = 120, Zoom = 8, MagnifierOffset = 20;
+    // Sizes at 96 DPI; scaled to the monitor under the cursor.
+    private const int MagnifierSize = 120, Zoom = 8, CardOffset = 20, CardPadding = 8, SwatchSize = 22;
+    private const string PickHint = "คลิก = คัดลอก   Esc = ปิด";
 
     private readonly Mode _mode;
     private readonly Bitmap _frozen;
     private readonly RectI _virtual;
+    private readonly Func<Rgb, string>? _describe;
+    private double _fontScale;
+    private Font? _nameFont, _hintFont;
     private Point _mouse;            // client coordinates
     private Point? _dragStart;
     private Rectangle _lastDrawn;
     private PointI? _resultPoint;
     private RectI? _resultRect;
 
-    private CaptureOverlayForm(Mode mode, Bitmap frozen)
+    private CaptureOverlayForm(Mode mode, Bitmap frozen, Func<Rgb, string>? describe = null)
     {
         _mode = mode;
         _frozen = frozen;
+        _describe = describe;
         _virtual = ScreenCapture.VirtualScreen;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -42,10 +51,13 @@ public sealed class CaptureOverlayForm : Form
         Bounds = new Rectangle(_virtual.X, _virtual.Y, _virtual.Width, _virtual.Height);
     }
 
-    /// <summary>Lets the user click a point; returns it in virtual-screen coordinates, or null if cancelled.</summary>
-    public static PointI? PickPoint(Bitmap frozen)
+    /// <summary>
+    /// Shows the live color name under the cursor (<paramref name="describe"/> turns a color into its name).
+    /// Returns the clicked point in virtual-screen coordinates, or null if cancelled.
+    /// </summary>
+    public static PointI? PickPoint(Bitmap frozen, Func<Rgb, string> describe)
     {
-        using var f = new CaptureOverlayForm(Mode.Point, frozen);
+        using var f = new CaptureOverlayForm(Mode.Point, frozen, describe);
         f.ShowDialog();
         return f._resultPoint;
     }
@@ -67,6 +79,13 @@ public sealed class CaptureOverlayForm : Form
         Activate();
         _mouse = PointToClient(Cursor.Position);
         Invalidate();
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _nameFont?.Dispose();
+        _hintFont?.Dispose();
+        base.OnFormClosed(e);
     }
 
     protected override void WndProc(ref Message m)
@@ -123,7 +142,7 @@ public sealed class CaptureOverlayForm : Form
     {
         base.OnPaint(e);
         var g = e.Graphics;
-        if (_mode == Mode.Point) DrawMagnifier(g);
+        if (_mode == Mode.Point) DrawCard(g);
         else if (_dragStart is { } start) DrawSelection(g, DragRect(start, _mouse));
         else DrawHint(g);
     }
@@ -135,7 +154,8 @@ public sealed class CaptureOverlayForm : Form
     {
         if (_mode == Mode.Point)
         {
-            var r = MagnifierRect();
+            using var g = CreateGraphics();
+            var r = CardLayout(g).Card;
             r.Inflate(4, 4);
             return r;
         }
@@ -148,18 +168,66 @@ public sealed class CaptureOverlayForm : Form
         return new Rectangle(_mouse.X - 10, _mouse.Y - 10, 400, 60);
     }
 
-    private Rectangle MagnifierRect()
+    private double ScaleAtCursor() =>
+        ScreenCapture.ScaleAt(new RectI(_mouse.X + _virtual.X, _mouse.Y + _virtual.Y, 1, 1));
+
+    private int Px(double v) => (int)Math.Round(v * _fontScale);
+
+    private void EnsureFonts()
     {
-        int x = _mouse.X + MagnifierOffset, y = _mouse.Y + MagnifierOffset;
-        if (x + MagnifierSize > ClientSize.Width) x = _mouse.X - MagnifierOffset - MagnifierSize;
-        if (y + MagnifierSize > ClientSize.Height) y = _mouse.Y - MagnifierOffset - MagnifierSize;
-        return new Rectangle(x, y, MagnifierSize, MagnifierSize);
+        var scale = ScaleAtCursor();
+        if (_nameFont is not null && Math.Abs(scale - _fontScale) < 0.01) return;
+        _fontScale = scale;
+        _nameFont?.Dispose();
+        _hintFont?.Dispose();
+        _nameFont = new Font("Segoe UI", (float)(20 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        _hintFont = new Font("Segoe UI", (float)(12 * scale), FontStyle.Regular, GraphicsUnit.Pixel);
     }
 
-    private void DrawMagnifier(Graphics g)
+    private Rgb ColorUnderCursor()
     {
-        var dest = MagnifierRect();
-        int n = MagnifierSize / Zoom;
+        int x = Math.Clamp(_mouse.X, 0, _frozen.Width - 1), y = Math.Clamp(_mouse.Y, 0, _frozen.Height - 1);
+        var c = _frozen.GetPixel(x, y);
+        return new Rgb(c.R, c.G, c.B);
+    }
+
+    private string ColorName(Rgb c) => _describe?.Invoke(c) ?? c.ToHex();
+
+    /// <summary>Card = magnifier on top, then swatch + color name, then a hint line; kept on screen.</summary>
+    private (Rectangle Card, Rectangle Magnifier, Rectangle Swatch, PointF Name, PointF Hint, string Text) CardLayout(Graphics g)
+    {
+        EnsureFonts();
+        var text = ColorName(ColorUnderCursor());
+        var nameSize = g.MeasureString(text, _nameFont!);
+        var hintSize = g.MeasureString(PickHint, _hintFont!);
+        int pad = Px(CardPadding), mag = Px(MagnifierSize) / Zoom * Zoom, sw = Px(SwatchSize);
+        int rowH = Math.Max(sw, (int)Math.Ceiling(nameSize.Height));
+        int w = Math.Max(mag, Math.Max(sw + pad + (int)Math.Ceiling(nameSize.Width), (int)Math.Ceiling(hintSize.Width))) + 2 * pad;
+        int h = pad + mag + pad + rowH + Px(2) + (int)Math.Ceiling(hintSize.Height) + pad;
+
+        int off = Px(CardOffset);
+        int x = _mouse.X + off, y = _mouse.Y + off;
+        if (x + w > ClientSize.Width) x = _mouse.X - off - w;
+        if (y + h > ClientSize.Height) y = _mouse.Y - off - h;
+        x = Math.Max(0, x);
+        y = Math.Max(0, y);
+
+        var card = new Rectangle(x, y, w, h);
+        var magnifier = new Rectangle(x + (w - mag) / 2, y + pad, mag, mag);
+        int rowY = magnifier.Bottom + pad;
+        var swatch = new Rectangle(x + pad, rowY + (rowH - sw) / 2, sw, sw);
+        var name = new PointF(swatch.Right + pad, rowY + (rowH - nameSize.Height) / 2);
+        var hint = new PointF(x + pad, rowY + rowH + Px(2));
+        return (card, magnifier, swatch, name, hint, text);
+    }
+
+    private void DrawCard(Graphics g)
+    {
+        var (card, dest, swatch, namePos, hintPos, text) = CardLayout(g);
+        g.FillRectangle(Brushes.White, card);
+        using (var border = new Pen(Color.FromArgb(60, 60, 60), Math.Max(1, Px(1)))) g.DrawRectangle(border, card);
+
+        int n = dest.Width / Zoom;
         var src = new Rectangle(_mouse.X - n / 2, _mouse.Y - n / 2, n, n);
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -169,8 +237,14 @@ public sealed class CaptureOverlayForm : Form
         var center = new Rectangle(dest.X + n / 2 * Zoom, dest.Y + n / 2 * Zoom, Zoom, Zoom);
         g.DrawRectangle(Pens.White, center.X - 1, center.Y - 1, center.Width + 1, center.Height + 1);
         g.DrawRectangle(Pens.Black, center);
-        using var border = new Pen(Color.Black, 2);
-        g.DrawRectangle(border, dest);
+        g.DrawRectangle(Pens.Black, dest);
+
+        var c = ColorUnderCursor();
+        using (var b = new SolidBrush(Color.FromArgb(c.R, c.G, c.B))) g.FillRectangle(b, swatch);
+        g.DrawRectangle(Pens.DimGray, swatch);
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.DrawString(text, _nameFont!, Brushes.Black, namePos);
+        g.DrawString(PickHint, _hintFont!, Brushes.DimGray, hintPos);
     }
 
     private void DrawSelection(Graphics g, Rectangle r)

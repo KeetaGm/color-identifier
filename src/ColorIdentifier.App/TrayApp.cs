@@ -100,12 +100,18 @@ public sealed class TrayApp : ApplicationContext
         try
         {
             using var frozen = ScreenCapture.CaptureVirtualScreen();
-            if (CaptureOverlayForm.PickPoint(frozen) is not { } screen) return;
+            var level = _settings.DetailLevel;
+            if (CaptureOverlayForm.PickPoint(frozen, c => ColorNamer.Describe(c, level)) is not { } screen) return;
             var p = CoordinateMap.ToImage(screen, ScreenCapture.VirtualScreen);
             if (p.X < 0 || p.Y < 0 || p.X >= frozen.Width || p.Y >= frozen.Height) return;
             var px = frozen.GetPixel(p.X, p.Y);
             var color = new Core.Colors.Rgb(px.R, px.G, px.B);
-            ColorPopupForm.ShowAt(screen, color, ColorNamer.Describe(color, _settings.DetailLevel));
+            var name = ColorNamer.Describe(color, level);
+            // The name was already shown live; clicking means "keep it", so copy it.
+            bool copied;
+            try { Clipboard.SetText(name); copied = true; }
+            catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
+            ColorPopupForm.ShowAt(screen, color, name, copied ? "คัดลอกแล้ว" : null);
         }
         finally
         {

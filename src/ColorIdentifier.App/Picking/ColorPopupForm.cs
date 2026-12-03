@@ -12,10 +12,12 @@ public sealed class ColorPopupForm : Form
     private readonly string _text;
     private readonly Label _label;
     private readonly Font _font;
+    private readonly Font _noteFont;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 3000 };
 
     /// <param name="scale">DPI scale (DPI / 96) of the monitor the popup appears on.</param>
-    private ColorPopupForm(Rgb color, string text, double scale)
+    /// <param name="note">Optional small second line, e.g. "คัดลอกแล้ว".</param>
+    private ColorPopupForm(Rgb color, string text, double scale, string? note)
     {
         int Px(double v) => (int)Math.Round(v * scale);
         _text = text;
@@ -55,11 +57,32 @@ public sealed class ColorPopupForm : Form
             ForeColor = Color.Black,
             Margin = new Padding(0, Px(2), 0, 0),
         };
+        var texts = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.TopDown,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            BackColor = Color.White,
+            Margin = Padding.Empty,
+        };
+        texts.Controls.Add(_label);
+        _noteFont = new Font("Segoe UI", (float)(12 * scale), FontStyle.Regular, GraphicsUnit.Pixel);
+        var noteLabel = new Label
+        {
+            AutoSize = true,
+            Text = note ?? "",
+            Visible = note is not null,
+            Font = _noteFont,
+            ForeColor = Color.DimGray,
+            Margin = Padding.Empty,
+        };
+        texts.Controls.Add(noteLabel);
         layout.Controls.Add(swatch);
-        layout.Controls.Add(_label);
+        layout.Controls.Add(texts);
         Controls.Add(layout);
 
-        foreach (Control c in new Control[] { this, layout, swatch, _label }) c.Click += (_, _) => CopyText();
+        foreach (Control c in new Control[] { this, layout, swatch, texts, _label, noteLabel }) c.Click += (_, _) => CopyText();
         _timer.Tick += (_, _) => Close();
     }
 
@@ -82,17 +105,18 @@ public sealed class ColorPopupForm : Form
         base.WndProc(ref m);
     }
 
-    public static void ShowAt(PointI screen, Rgb color, string text)
+    public static void ShowAt(PointI screen, Rgb color, string text, string? note = null)
     {
         _current?.Close();
         var scale = ScreenCapture.ScaleAt(new RectI(screen.X, screen.Y, 1, 1));
-        var f = new ColorPopupForm(color, text, scale);
+        var f = new ColorPopupForm(color, text, scale, note);
         _current = f;
         f.FormClosed += (_, _) =>
         {
             if (_current == f) _current = null;
             f._timer.Dispose();
             f._font.Dispose();
+            f._noteFont.Dispose();
         };
 
         // Lay out and position before the window is ever visible, so it doesn't flash elsewhere first.
