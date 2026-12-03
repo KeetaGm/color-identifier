@@ -1,4 +1,5 @@
 using ColorIdentifier.Core.Colors;
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Symbols;
 
@@ -13,7 +14,8 @@ public sealed record LegendEntry(SymbolMark Mark, Rgb Color, string Label);
 public static class SymbolAssigner
 {
     public static (IReadOnlyDictionary<int, SymbolMark> Marks, IReadOnlyList<LegendEntry> Legend) Assign(
-        IEnumerable<ColorCluster> clusters, IReadOnlyDictionary<BasicColor, SymbolShape?> map)
+        IEnumerable<ColorCluster> clusters, IReadOnlyDictionary<BasicColor, SymbolShape?> map,
+        Language language = Language.Thai)
     {
         var marks = new Dictionary<int, SymbolMark>();
         var legend = new List<LegendEntry>();
@@ -37,7 +39,8 @@ public static class SymbolAssigner
                     _ => new SymbolMark(shape, false, k),
                 };
                 marks[x.Cluster.Id] = mark;
-                var label = k == 1 ? g.Key.Thai() : $"{g.Key.Thai()} เฉด {k}";
+                var name = g.Key.Name(language);
+                var label = k == 1 ? name : UiText.For(language).ShadeLabel(name, k.ToString());
                 legend.Add(new LegendEntry(mark, x.Cluster.Color, label));
             }
         }

@@ -12,7 +12,7 @@ static class Program
         // A background tray app has no window to show errors in; never fail silently.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
-            MessageBox.Show($"เกิดข้อผิดพลาด: {e.Exception.Message}", "ตัวช่วยบอกสี",
+            MessageBox.Show(AppText.Current.UnexpectedError(e.Exception.Message), AppText.Current.AppTitle,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         Application.Run(new TrayApp());
     }

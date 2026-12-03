@@ -10,14 +10,15 @@ namespace ColorIdentifier.App.Symbols;
 /// </summary>
 public sealed class CaptureButtonForm : Form
 {
-    private const string Caption = "แคปภาพพร้อมสัญลักษณ์";
+    private readonly string _caption;
     private readonly Action _onClick;
     private readonly double _scale;
     private readonly Font _font;
     private bool _hover, _pressed;
 
-    public CaptureButtonForm(Rectangle legend, double scale, Action onClick)
+    public CaptureButtonForm(Rectangle legend, double scale, string caption, Action onClick)
     {
+        _caption = caption;
         _onClick = onClick;
         _scale = scale;
         _font = new Font("Segoe UI", (float)(13 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
@@ -32,7 +33,11 @@ public sealed class CaptureButtonForm : Form
         int h = Px(30), gap = Px(4);
         var area = Screen.FromRectangle(legend).WorkingArea;
         int y = legend.Bottom + gap + h <= area.Bottom ? legend.Bottom + gap : legend.Top - gap - h;
-        Bounds = new Rectangle(legend.X, Math.Max(area.Top, y), Math.Max(legend.Width, Px(200)), h);
+        int textW;
+        using (var tmp = new Bitmap(1, 1))
+        using (var g = Graphics.FromImage(tmp)) textW = (int)Math.Ceiling(g.MeasureString(caption, _font).Width);
+        int w = Math.Max(legend.Width, Px(8) + Px(18) + Px(8) + textW + Px(10));
+        Bounds = new Rectangle(legend.X, Math.Max(area.Top, y), w, h);
     }
 
     private int Px(double v) => (int)Math.Round(v * _scale);
@@ -103,7 +108,7 @@ public sealed class CaptureButtonForm : Form
             g.DrawLine(pen, x + s * 0.38f, y, x + s * 0.62f, y);
             g.DrawLine(pen, x + s * 0.62f, y, x + s * 0.7f, y + s * 0.15f);
         }
-        var size = g.MeasureString(Caption, _font);
-        g.DrawString(Caption, _font, Brushes.White, x + s + Px(8), (Height - size.Height) / 2);
+        var size = g.MeasureString(_caption, _font);
+        g.DrawString(_caption, _font, Brushes.White, x + s + Px(8), (Height - size.Height) / 2);
     }
 }

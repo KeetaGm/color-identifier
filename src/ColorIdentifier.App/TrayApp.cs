@@ -5,6 +5,7 @@ using ColorIdentifier.App.Picking;
 using ColorIdentifier.App.SettingsUi;
 using ColorIdentifier.App.Symbols;
 using ColorIdentifier.Core.Analysis;
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Settings;
 
@@ -13,7 +14,6 @@ namespace ColorIdentifier.App;
 /// <summary>Background app living in the notification area; owns hotkeys and all modes.</summary>
 public sealed class TrayApp : ApplicationContext
 {
-    private const string AppTitle = "ตัวช่วยบอกสี";
 
     private readonly SettingsStore _store = new(SettingsStore.DefaultPath);
     private readonly NotifyIcon _tray;
@@ -25,32 +25,21 @@ public sealed class TrayApp : ApplicationContext
     private KeyPanelForm? _keyPanel;
     private CaptureButtonForm? _captureButton;
     private string? _balloonOpensFile;   // a snapshot balloon opens the saved image when clicked
+    private ToolStripItem? _captureItem;
+
+    private UiText T => UiText.For(_settings.Language);
 
     public TrayApp()
     {
         _settings = _store.Load();
 
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("ดูสี", null, (_, _) => PickColor());
-        menu.Items.Add("แปะสัญลักษณ์", null, (_, _) => MarkSymbols());
-        menu.Items.Add("ลบสัญลักษณ์", null, (_, _) => ClearSymbols());
-        var captureItem = menu.Items.Add("แคปภาพพร้อมสัญลักษณ์", null, (_, _) => CaptureMarked());
-        menu.Items.Add("แสดง/ซ่อนแผงสัญลักษณ์", null, (_, _) => ToggleKeyPanel());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("ตั้งค่า…", null, (_, _) => OpenSettings());
-        menu.Items.Add("ออก", null, (_, _) => ExitThread());
-        // While a picker or the settings window is open, the menu would act behind it.
-        menu.Opening += (_, e) =>
-        {
-            e.Cancel = _busy;
-            captureItem.Enabled = _overlay is not null;
-        };
+        AppText.Current = T;
 
         _tray = new NotifyIcon
         {
             Icon = LoadAppIcon(),
-            Text = AppTitle,
-            ContextMenuStrip = menu,
+            Text = T.AppTitle,
+            ContextMenuStrip = BuildMenu(),
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => PickColor();
@@ -71,7 +60,33 @@ public sealed class TrayApp : ApplicationContext
     public void ReloadSettings(AppSettings s)
     {
         _settings = s;
+        AppText.Current = T;
         _keyPanel?.ApplySettings(s);
+        var old = _tray.ContextMenuStrip;
+        _tray.ContextMenuStrip = BuildMenu();
+        old?.Dispose();
+        _tray.Text = T.AppTitle;
+    }
+
+    private ContextMenuStrip BuildMenu()
+    {
+        var t = T;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(t.MenuPick, null, (_, _) => PickColor());
+        menu.Items.Add(t.MenuMark, null, (_, _) => MarkSymbols());
+        menu.Items.Add(t.MenuClear, null, (_, _) => ClearSymbols());
+        _captureItem = menu.Items.Add(t.MenuCapture, null, (_, _) => CaptureMarked());
+        menu.Items.Add(t.MenuTogglePanel, null, (_, _) => ToggleKeyPanel());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(t.MenuSettings, null, (_, _) => OpenSettings());
+        menu.Items.Add(t.MenuExit, null, (_, _) => ExitThread());
+        // While a picker or the settings window is open, the menu would act behind it.
+        menu.Opening += (_, e) =>
+        {
+            e.Cancel = _busy;
+            if (_captureItem is not null) _captureItem.Enabled = _overlay is not null;
+        };
+        return menu;
     }
 
     private void OnHotkey(HotkeyAction action)
@@ -90,7 +105,7 @@ public sealed class TrayApp : ApplicationContext
         var failed = _hotkeys.RegisterAll(_settings);
         if (failed.Count == 0) return true;
         var names = string.Join(", ", failed.Select(a => HotkeyOf(a).ToString()));
-        ShowBalloon($"คีย์ลัด {names} ถูกโปรแกรมอื่นใช้อยู่ กรุณาตั้งใหม่", ToolTipIcon.Warning);
+        ShowBalloon(T.HotkeysTaken(names), ToolTipIcon.Warning);
         return false;
     }
 
@@ -109,17 +124,18 @@ public sealed class TrayApp : ApplicationContext
         {
             using var frozen = ScreenCapture.CaptureVirtualScreen();
             var level = _settings.DetailLevel;
-            if (CaptureOverlayForm.PickPoint(frozen, c => ColorNamer.Describe(c, level)) is not { } screen) return;
+            var language = _settings.Language;
+            if (CaptureOverlayForm.PickPoint(frozen, c => ColorNamer.Describe(c, level, language), T) is not { } screen) return;
             var p = CoordinateMap.ToImage(screen, ScreenCapture.VirtualScreen);
             if (p.X < 0 || p.Y < 0 || p.X >= frozen.Width || p.Y >= frozen.Height) return;
             var px = frozen.GetPixel(p.X, p.Y);
             var color = new Core.Colors.Rgb(px.R, px.G, px.B);
-            var name = ColorNamer.Describe(color, level);
+            var name = ColorNamer.Describe(color, level, language);
             // The name was already shown live; clicking means "keep it", so copy it.
             bool copied;
             try { Clipboard.SetText(name); copied = true; }
             catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
-            ColorPopupForm.ShowAt(screen, color, name, copied ? "คัดลอกแล้ว" : null);
+            ColorPopupForm.ShowAt(screen, color, name, T.Copied, copied ? T.Copied : null);
         }
         finally
         {
@@ -142,12 +158,12 @@ public sealed class TrayApp : ApplicationContext
                 // The panel is excluded from captures, but it would sit above the selection window.
                 if (panelWasVisible) _keyPanel!.Hide();
                 RectI? pickedOrNull;
-                try { pickedOrNull = CaptureOverlayForm.PickRectangle(frozen); }
+                try { pickedOrNull = CaptureOverlayForm.PickRectangle(frozen, T); }
                 finally { if (panelWasVisible) _keyPanel!.Show(); }
                 if (pickedOrNull is not { } picked) return;
                 if (picked.Width < 10 || picked.Height < 10)
                 {
-                    ShowBalloon("ไม่พบสีที่ต้องแปะในกรอบนี้", ToolTipIcon.Info);
+                    ShowBalloon(T.NothingToMark, ToolTipIcon.Info);
                     return;
                 }
                 region = picked;
@@ -155,7 +171,7 @@ public sealed class TrayApp : ApplicationContext
                 image = ScreenCapture.ToPixelImage(frozen, new RectI(origin.X, origin.Y, region.Width, region.Height));
             }
 
-            var options = new AnalyzerOptions { Scale = ScreenCapture.ScaleAt(region) };
+            var options = new AnalyzerOptions { Scale = ScreenCapture.ScaleAt(region), Language = _settings.Language };
             AnalysisResult result;
             Cursor.Current = Cursors.WaitCursor;
             try { result = ChartAnalyzer.Analyze(image, _settings.Symbols, options); }
@@ -163,12 +179,12 @@ public sealed class TrayApp : ApplicationContext
 
             if (result.TooManyColors)
             {
-                ShowBalloon("กรอบนี้มีสีมากเกินไป (เช่น มีรูปภาพ) ลองลากกรอบให้พอดีกับกราฟ", ToolTipIcon.Info);
+                ShowBalloon(T.TooManyColors, ToolTipIcon.Info);
                 return;
             }
             if (result.Placements.Count == 0)
             {
-                ShowBalloon("ไม่พบสีที่ต้องแปะในกรอบนี้", ToolTipIcon.Info);
+                ShowBalloon(T.NothingToMark, ToolTipIcon.Info);
                 return;
             }
 
@@ -186,7 +202,7 @@ public sealed class TrayApp : ApplicationContext
             _esc = new EscKeyWatcher();
             _esc.EscPressed += ClearSymbols;
             overlay.Show();
-            _captureButton = new CaptureButtonForm(overlay.LegendBounds, overlay.DpiScale, CaptureMarked);
+            _captureButton = new CaptureButtonForm(overlay.LegendBounds, overlay.DpiScale, T.CaptureButton, CaptureMarked);
             _captureButton.Show();
         }
         finally
@@ -202,7 +218,7 @@ public sealed class TrayApp : ApplicationContext
     {
         if (_overlay is null)
         {
-            ShowBalloon("ยังไม่มีสัญลักษณ์บนจอ กดแปะสัญลักษณ์ก่อน", ToolTipIcon.Info);
+            ShowBalloon(T.NoMarksYet, ToolTipIcon.Info);
             return;
         }
         using var shot = _overlay.Snapshot();
@@ -224,10 +240,10 @@ public sealed class TrayApp : ApplicationContext
 
         var text = (path, copied) switch
         {
-            (not null, true) => $"บันทึกภาพแล้ว และคัดลอกไว้ในคลิปบอร์ด\n{path}\n(คลิกเพื่อเปิดภาพ)",
-            (not null, false) => $"บันทึกภาพแล้ว\n{path}\n(คลิกเพื่อเปิดภาพ)",
-            (null, true) => "คัดลอกภาพไว้ในคลิปบอร์ดแล้ว (บันทึกไฟล์ไม่สำเร็จ)",
-            _ => "แคปภาพไม่สำเร็จ",
+            (not null, true) => T.SavedAndCopied(path),
+            (not null, false) => T.SavedOnly(path),
+            (null, true) => T.CopiedImageOnly,
+            _ => T.CaptureFailed,
         };
         ShowBalloon(text, path is null && !copied ? ToolTipIcon.Warning : ToolTipIcon.Info);
         _balloonOpensFile = path;
@@ -261,7 +277,7 @@ public sealed class TrayApp : ApplicationContext
         try { _store.Save(_settings); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ShowBalloon("บันทึกการตั้งค่าไม่สำเร็จ", ToolTipIcon.Warning);
+            ShowBalloon(T.SettingsSaveFailed, ToolTipIcon.Warning);
         }
     }
 
@@ -304,7 +320,7 @@ public sealed class TrayApp : ApplicationContext
     private void ShowBalloon(string text, ToolTipIcon icon)
     {
         _balloonOpensFile = null; // only a snapshot balloon (which sets it right after) opens a file
-        _tray.ShowBalloonTip(5000, AppTitle, text, icon);
+        _tray.ShowBalloonTip(5000, T.AppTitle, text, icon);
     }
 
     protected override void ExitThreadCore()

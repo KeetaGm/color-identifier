@@ -14,7 +14,7 @@ public static class ChartAnalyzer
         if (clusters.TooManyColors) return new AnalysisResult([], [], TooManyColors: true);
         var regions = GlowFilter.Remove(RegionFinder.Find(clusters, img.Width, img.Height, o), clusters, img.Width, img.Height, o);
         var used = regions.Select(r => r.ClusterId).ToHashSet();
-        var (marks, legend) = SymbolAssigner.Assign(clusters.Clusters.Where(c => used.Contains(c.Id)), map);
+        var (marks, legend) = SymbolAssigner.Assign(clusters.Clusters.Where(c => used.Contains(c.Id)), map, o.Language);
         var placements = regions
             .Where(r => marks.ContainsKey(r.ClusterId))
             .SelectMany(r => SymbolPlacer.Place(r, marks[r.ClusterId], o))

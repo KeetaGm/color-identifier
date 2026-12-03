@@ -4,6 +4,7 @@ using ColorIdentifier.App.Native;
 using System.Drawing.Text;
 using ColorIdentifier.Core.Analysis;
 using ColorIdentifier.Core.Colors;
+using ColorIdentifier.Core.Localization;
 
 namespace ColorIdentifier.App.Picking;
 
@@ -18,12 +19,12 @@ public sealed class CaptureOverlayForm : Form
 
     // Sizes at 96 DPI; scaled to the monitor under the cursor.
     private const int MagnifierSize = 120, Zoom = 8, CardOffset = 20, CardPadding = 8, SwatchSize = 22;
-    private const string PickHint = "คลิก = คัดลอก   Esc = ปิด";
 
     private readonly Mode _mode;
     private readonly Bitmap _frozen;
     private readonly RectI _virtual;
     private readonly Func<Rgb, string>? _describe;
+    private readonly UiText _t;
     private double _fontScale;
     private Font? _nameFont, _hintFont;
     private Point _mouse;            // client coordinates
@@ -32,9 +33,10 @@ public sealed class CaptureOverlayForm : Form
     private PointI? _resultPoint;
     private RectI? _resultRect;
 
-    private CaptureOverlayForm(Mode mode, Bitmap frozen, Func<Rgb, string>? describe = null)
+    private CaptureOverlayForm(Mode mode, Bitmap frozen, UiText text, Func<Rgb, string>? describe = null)
     {
         _mode = mode;
+        _t = text;
         _frozen = frozen;
         _describe = describe;
         _virtual = ScreenCapture.VirtualScreen;
@@ -55,17 +57,17 @@ public sealed class CaptureOverlayForm : Form
     /// Shows the live color name under the cursor (<paramref name="describe"/> turns a color into its name).
     /// Returns the clicked point in virtual-screen coordinates, or null if cancelled.
     /// </summary>
-    public static PointI? PickPoint(Bitmap frozen, Func<Rgb, string> describe)
+    public static PointI? PickPoint(Bitmap frozen, Func<Rgb, string> describe, UiText text)
     {
-        using var f = new CaptureOverlayForm(Mode.Point, frozen, describe);
+        using var f = new CaptureOverlayForm(Mode.Point, frozen, text, describe);
         f.ShowDialog();
         return f._resultPoint;
     }
 
     /// <summary>Lets the user drag a rectangle; returns it in virtual-screen coordinates, or null if cancelled.</summary>
-    public static RectI? PickRectangle(Bitmap frozen)
+    public static RectI? PickRectangle(Bitmap frozen, UiText text)
     {
-        using var f = new CaptureOverlayForm(Mode.Rectangle, frozen);
+        using var f = new CaptureOverlayForm(Mode.Rectangle, frozen, text);
         f.ShowDialog();
         return f._resultRect;
     }
@@ -199,7 +201,7 @@ public sealed class CaptureOverlayForm : Form
         EnsureFonts();
         var text = ColorName(ColorUnderCursor());
         var nameSize = g.MeasureString(text, _nameFont!);
-        var hintSize = g.MeasureString(PickHint, _hintFont!);
+        var hintSize = g.MeasureString(_t.PickHint, _hintFont!);
         int pad = Px(CardPadding), mag = Px(MagnifierSize) / Zoom * Zoom, sw = Px(SwatchSize);
         int rowH = Math.Max(sw, (int)Math.Ceiling(nameSize.Height));
         int w = Math.Max(mag, Math.Max(sw + pad + (int)Math.Ceiling(nameSize.Width), (int)Math.Ceiling(hintSize.Width))) + 2 * pad;
@@ -244,7 +246,7 @@ public sealed class CaptureOverlayForm : Form
         g.DrawRectangle(Pens.DimGray, swatch);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.DrawString(text, _nameFont!, Brushes.Black, namePos);
-        g.DrawString(PickHint, _hintFont!, Brushes.DimGray, hintPos);
+        g.DrawString(_t.PickHint, _hintFont!, Brushes.DimGray, hintPos);
     }
 
     private void DrawSelection(Graphics g, Rectangle r)
@@ -257,7 +259,7 @@ public sealed class CaptureOverlayForm : Form
 
     private void DrawHint(Graphics g)
     {
-        const string text = "ลากกรอบรอบกราฟ  (Esc = ยกเลิก)";
+        var text = _t.DragHint;
         using var font = new Font("Segoe UI", 11f, FontStyle.Bold);
         var size = g.MeasureString(text, font);
         var rect = new RectangleF(_mouse.X + 16, _mouse.Y + 16, size.Width + 8, size.Height + 4);

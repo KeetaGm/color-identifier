@@ -2,6 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using ColorIdentifier.App.Native;
 using ColorIdentifier.App.Symbols;
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Settings;
 using ColorIdentifier.Core.Symbols;
@@ -11,7 +12,6 @@ namespace ColorIdentifier.App.KeyPanel;
 /// <summary>Always-on-top floating panel listing every color → symbol pair. Draggable and collapsible.</summary>
 public sealed class KeyPanelForm : Form
 {
-    private const string Title = "สัญลักษณ์สี";
     private readonly Action<KeyPanelSettings> _persist;
     private AppSettings _settings;
     private Point? _dragOffset;
@@ -144,8 +144,9 @@ public sealed class KeyPanelForm : Form
         using (var header = new SolidBrush(Color.FromArgb(40, 40, 40)))
             g.FillRectangle(header, 0, 0, Width, HeaderHeight);
         using var titleFont = new Font("Segoe UI", Px(14), FontStyle.Bold, GraphicsUnit.Pixel);
-        var titleSize = g.MeasureString(Title, titleFont);
-        g.DrawString(Title, titleFont, Brushes.White, Px(8), (HeaderHeight - titleSize.Height) / 2);
+        var title = UiText.For(_settings.Language).KeyPanelTitle;
+        var titleSize = g.MeasureString(title, titleFont);
+        g.DrawString(title, titleFont, Brushes.White, Px(8), (HeaderHeight - titleSize.Height) / 2);
 
         var btn = ToggleButtonRect;
         using (var pen = new Pen(Color.White, Math.Max(2, Px(2))))
@@ -166,7 +167,7 @@ public sealed class KeyPanelForm : Form
                 var sw = new Rectangle(Px(8), (int)(mid - Px(8)), Px(16), Px(16));
                 using (var b = new SolidBrush(Color.FromArgb(rgb.R, rgb.G, rgb.B))) g.FillRectangle(b, sw);
                 g.DrawRectangle(Pens.DimGray, sw);
-                var name = color.Thai();
+                var name = color.Name(_settings.Language);
                 var ts = g.MeasureString(name, font);
                 g.DrawString(name, font, Brushes.Black, Px(32), mid - ts.Height / 2);
                 SymbolRenderer.Draw(g, new SymbolMark(shape, true, null), new PointF(Width - Px(52), mid), Px(18));

@@ -1,3 +1,4 @@
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Symbols;
 
@@ -22,6 +23,7 @@ public sealed class AppSettings
     public Hotkey MarkSymbols { get; set; } = DefaultMarkSymbols;
     public Hotkey ToggleKeyPanel { get; set; } = DefaultToggleKeyPanel;
     public DetailLevel DetailLevel { get; set; } = DetailLevel.Basic;
+    public Language Language { get; set; } = Language.Thai;
     public Dictionary<BasicColor, SymbolShape?> Symbols { get; set; } = DefaultSymbols();
     public KeyPanelSettings KeyPanel { get; set; } = new();
 
@@ -34,6 +36,7 @@ public sealed class AppSettings
         MarkSymbols = MarkSymbols,
         ToggleKeyPanel = ToggleKeyPanel,
         DetailLevel = DetailLevel,
+        Language = Language,
         Symbols = new Dictionary<BasicColor, SymbolShape?>(Symbols),
         KeyPanel = new KeyPanelSettings
         {
@@ -61,7 +64,7 @@ public sealed class AppSettings
         [BasicColor.White] = null,
     };
 
-    /// <summary>Problems in Thai; empty when the settings are valid.</summary>
+    /// <summary>Problems, in the settings' language; empty when the settings are valid.</summary>
     public IReadOnlyList<string> Validate() => [.. HotkeyProblems(), .. SymbolProblems()];
 
     internal IEnumerable<string> HotkeyProblems()
@@ -69,9 +72,9 @@ public sealed class AppSettings
         var keys = new[] { PickColor, MarkSymbols, ToggleKeyPanel };
         foreach (var k in keys)
             if ((k.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Win)) == 0)
-                yield return $"คีย์ลัด {k} ต้องมี Ctrl, Alt หรือ Win";
+                yield return UiText.For(Language).HotkeyNeedsModifier(k.ToString());
         foreach (var g in keys.GroupBy(k => k).Where(g => g.Count() > 1))
-            yield return $"คีย์ลัด {g.Key} ถูกใช้ซ้ำ";
+            yield return UiText.For(Language).HotkeyDuplicate(g.Key.ToString());
     }
 
     internal IEnumerable<string> SymbolProblems()
@@ -82,9 +85,9 @@ public sealed class AppSettings
             .Where(g => g.Count() > 1);
         foreach (var g in groups)
         {
-            var names = g.Select(kv => kv.Key.Thai()).ToList();
+            var names = g.Select(kv => kv.Key.Name(Language)).ToList();
             for (int i = 1; i < names.Count; i++)
-                yield return $"สี{names[0]}และสี{names[i]}ใช้สัญลักษณ์เดียวกัน";
+                yield return UiText.For(Language).SameSymbol(names[0], names[i]);
         }
     }
 }

@@ -6,6 +6,8 @@ namespace ColorIdentifier.Core.Analysis;
 /// </summary>
 public sealed record AnalyzerOptions
 {
+    /// <summary>Language of the legend labels.</summary>
+    public Localization.Language Language { get; init; } = Localization.Language.Thai;
     public double Scale { get; init; } = 1.0;
     public double ClusterDeltaE { get; init; } = 5;
     public int MinSeedPixels { get; init; } = 20;

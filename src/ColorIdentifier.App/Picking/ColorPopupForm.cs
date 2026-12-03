@@ -10,15 +10,18 @@ public sealed class ColorPopupForm : Form
 {
     private static ColorPopupForm? _current;
     private readonly string _text;
+    private readonly string _copiedText;
     private readonly Label _label;
     private readonly Font _font;
     private readonly Font _noteFont;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 3000 };
 
     /// <param name="scale">DPI scale (DPI / 96) of the monitor the popup appears on.</param>
-    /// <param name="note">Optional small second line, e.g. "คัดลอกแล้ว".</param>
-    private ColorPopupForm(Rgb color, string text, double scale, string? note)
+    /// <param name="copiedText">Shown after the popup is clicked to copy, e.g. "Copied".</param>
+    /// <param name="note">Optional small second line, e.g. "Copied".</param>
+    private ColorPopupForm(Rgb color, string text, double scale, string copiedText, string? note)
     {
+        _copiedText = copiedText;
         int Px(double v) => (int)Math.Round(v * scale);
         _text = text;
         FormBorderStyle = FormBorderStyle.None;
@@ -105,11 +108,11 @@ public sealed class ColorPopupForm : Form
         base.WndProc(ref m);
     }
 
-    public static void ShowAt(PointI screen, Rgb color, string text, string? note = null)
+    public static void ShowAt(PointI screen, Rgb color, string text, string copiedText, string? note = null)
     {
         _current?.Close();
         var scale = ScreenCapture.ScaleAt(new RectI(screen.X, screen.Y, 1, 1));
-        var f = new ColorPopupForm(color, text, scale, note);
+        var f = new ColorPopupForm(color, text, scale, copiedText, note);
         _current = f;
         f.FormClosed += (_, _) =>
         {
@@ -146,7 +149,7 @@ public sealed class ColorPopupForm : Form
         try
         {
             Clipboard.SetText(_text);
-            _label.Text = "คัดลอกแล้ว";
+            _label.Text = _copiedText;
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {

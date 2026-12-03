@@ -1,4 +1,5 @@
 using ColorIdentifier.Core.Colors;
+using ColorIdentifier.Core.Localization;
 
 namespace ColorIdentifier.Core.Naming;
 
@@ -54,9 +55,9 @@ public static class ColorNamer
         return Nearest(notContradicting.Length > 0 ? notContradicting : Css.Select(e => (e.Name, e.Lab)).ToArray(), lab);
     }
 
-    public static string Describe(Rgb c, DetailLevel level) => level switch
+    public static string Describe(Rgb c, DetailLevel level, Language language = Language.Thai) => level switch
     {
-        DetailLevel.Basic => "สี" + Basic(c).Thai(),
+        DetailLevel.Basic => UiText.For(language).ColorPhrase(Basic(c).Name(language)),
         DetailLevel.Named => CssName(c),
         _ => $"{CssName(c)} {c.ToHex()}",
     };

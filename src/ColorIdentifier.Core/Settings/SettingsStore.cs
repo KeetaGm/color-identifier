@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Symbols;
 
@@ -45,6 +46,7 @@ public sealed class SettingsStore(string path)
         s.MarkSymbols = ReadHotkey(o, "MarkSymbols") ?? s.MarkSymbols;
         s.ToggleKeyPanel = ReadHotkey(o, "ToggleKeyPanel") ?? s.ToggleKeyPanel;
         if (ReadEnum<DetailLevel>(o["DetailLevel"]) is { } level) s.DetailLevel = level;
+        if (ReadEnum<Language>(o["Language"]) is { } language) s.Language = language;
 
         var chosen = new HashSet<BasicColor>();   // colors the file sets to something other than the default
         var defaults = AppSettings.DefaultSymbols();
@@ -87,6 +89,7 @@ public sealed class SettingsStore(string path)
             ["MarkSymbols"] = s.MarkSymbols.ToString(),
             ["ToggleKeyPanel"] = s.ToggleKeyPanel.ToString(),
             ["DetailLevel"] = s.DetailLevel.ToString(),
+            ["Language"] = s.Language.ToString(),
             ["Symbols"] = symbols,
             ["KeyPanel"] = new JsonObject
             {

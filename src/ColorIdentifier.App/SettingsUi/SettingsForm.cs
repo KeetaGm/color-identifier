@@ -1,4 +1,5 @@
 using ColorIdentifier.App.Symbols;
+using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Settings;
 using ColorIdentifier.Core.Symbols;
@@ -8,25 +9,9 @@ namespace ColorIdentifier.App.SettingsUi;
 /// <summary>Settings window: hotkeys, name detail level, color → symbol table and key panel opacity.</summary>
 public sealed class SettingsForm : Form
 {
-    private static readonly Dictionary<SymbolShape, string> ShapeNames = new()
-    {
-        [SymbolShape.Square] = "สี่เหลี่ยม",
-        [SymbolShape.Triangle] = "สามเหลี่ยม",
-        [SymbolShape.Circle] = "วงกลม",
-        [SymbolShape.Diamond] = "ข้าวหลามตัด",
-        [SymbolShape.Star] = "ดาว",
-        [SymbolShape.Plus] = "บวก",
-        [SymbolShape.Cross] = "กากบาท",
-        [SymbolShape.Heart] = "หัวใจ",
-        [SymbolShape.Pentagon] = "ห้าเหลี่ยม",
-        [SymbolShape.Hexagon] = "หกเหลี่ยม",
-        [SymbolShape.TriangleDown] = "สามเหลี่ยมคว่ำ",
-        [SymbolShape.Crescent] = "พระจันทร์เสี้ยว",
-    };
-
-    private const string NoSymbol = "ไม่ต้องแปะ";
-
     private readonly AppSettings _work;
+    private readonly UiText _t;
+    private readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
     private readonly HotkeyBox _pickBox = new(), _markBox = new(), _panelBox = new();
     private readonly RadioButton[] _levels = new RadioButton[3];
     private readonly Dictionary<BasicColor, ComboBox> _shapeBoxes = [];
@@ -36,7 +21,8 @@ public sealed class SettingsForm : Form
     private SettingsForm(AppSettings current)
     {
         _work = current.Clone();
-        Text = "ตั้งค่า — ตัวช่วยบอกสี";
+        _t = UiText.For(_work.Language);
+        Text = _t.SettingsTitle;
         Font = new Font("Segoe UI", 10f);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -57,6 +43,7 @@ public sealed class SettingsForm : Form
         };
         var columns = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        left.Controls.Add(LanguageGroup());
         left.Controls.Add(HotkeyGroup());
         left.Controls.Add(LevelGroup());
         left.Controls.Add(PanelGroup());
@@ -72,47 +59,72 @@ public sealed class SettingsForm : Form
     /// <summary>Shows the window; returns the edited settings, or null when cancelled.</summary>
     public static AppSettings? Edit(AppSettings current)
     {
-        using var f = new SettingsForm(current);
-        return f.ShowDialog() == DialogResult.OK ? f._work : null;
+        var work = current;
+        while (true)
+        {
+            using var f = new SettingsForm(work);
+            var result = f.ShowDialog();
+            // Changing the language reopens the window in that language, keeping the other edits.
+            if (result == DialogResult.Retry) { work = f._work; continue; }
+            return result == DialogResult.OK ? f._work : null;
+        }
+    }
+
+    private GroupBox LanguageGroup()
+    {
+        _language.Items.AddRange(["ไทย (Thai)", "English"]);
+        _language.SelectedIndex = _work.Language == Language.English ? 1 : 0;
+        _language.SelectedIndexChanged += (_, _) =>
+        {
+            var chosen = _language.SelectedIndex == 1 ? Language.English : Language.Thai;
+            if (chosen == _work.Language) return;
+            Collect();
+            _work.Language = chosen;
+            DialogResult = DialogResult.Retry;
+        };
+        // A bare control docked in an auto-sizing group box gets no size; wrap it like the other groups.
+        var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        p.Controls.Add(_language);
+        return Group(_t.GroupLanguage, p);
     }
 
     private GroupBox HotkeyGroup()
     {
         var t = Table(2);
-        AddRow(t, "ดูสี", _pickBox);
-        AddRow(t, "แปะสัญลักษณ์", _markBox);
-        AddRow(t, "แสดง/ซ่อนแผง", _panelBox);
+        AddRow(t, _t.HotkeyPick, _pickBox);
+        AddRow(t, _t.HotkeyMark, _markBox);
+        AddRow(t, _t.HotkeyPanel, _panelBox);
         t.Controls.Add(new Label
         {
-            Text = "คลิกช่องแล้วกดปุ่มผสม เช่น Ctrl+Alt+C\n(Backspace = ล้าง)",
+            Text = _t.HotkeyHelp,
             AutoSize = true,
             ForeColor = Color.DimGray,
         });
         t.SetColumnSpan(t.Controls[^1], 2);
-        return Group("คีย์ลัด", t);
+        return Group(_t.GroupHotkeys, t);
     }
 
     private GroupBox LevelGroup()
     {
         var p = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        string[] samples = ["สีแดง", "Indian Red", "Indian Red #CD5C5C"];
+        string[] samples = [_t.ColorPhrase(BasicColor.Red.Name(_work.Language)), "Indian Red", "Indian Red #CD5C5C"];
         for (int i = 0; i < 3; i++)
         {
-            _levels[i] = new RadioButton { Text = $"ระดับ {i + 1}:  {samples[i]}", AutoSize = true };
+            _levels[i] = new RadioButton { Text = $"{_t.LevelLabel(i + 1)}:  {samples[i]}", AutoSize = true };
             p.Controls.Add(_levels[i]);
         }
-        return Group("ความละเอียดชื่อสี", p);
+        return Group(_t.GroupDetail, p);
     }
 
     private GroupBox PanelGroup()
     {
         var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        p.Controls.Add(new Label { Text = "ความทึบของแผง", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
+        p.Controls.Add(new Label { Text = _t.PanelOpacity, AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
         p.Controls.Add(_opacity);
         p.Controls.Add(_opacityValue);
         _opacityValue.Margin = new Padding(3, 8, 3, 3);
         _opacity.ValueChanged += (_, _) => _opacityValue.Text = $"{_opacity.Value}%";
-        return Group("แผงสัญลักษณ์", p);
+        return Group(_t.GroupPanel, p);
     }
 
     private GroupBox SymbolGroup()
@@ -128,7 +140,7 @@ public sealed class SettingsForm : Form
                 BorderStyle = BorderStyle.FixedSingle,
                 Margin = new Padding(3, 6, 3, 3),
             };
-            var name = new Label { Text = color.Thai(), AutoSize = true, Margin = new Padding(3, 6, 12, 3) };
+            var name = new Label { Text = color.Name(_work.Language), AutoSize = true, Margin = new Padding(3, 6, 12, 3) };
             var combo = ShapeCombo();
             var preview = new Panel { Size = new Size(56, 26) };
             preview.Paint += (_, e) =>
@@ -141,7 +153,7 @@ public sealed class SettingsForm : Form
             _shapeBoxes[color] = combo;
             t.Controls.AddRange([swatch, name, combo, preview]);
         }
-        return Group("สัญลักษณ์ของแต่ละสี", t);
+        return Group(_t.GroupSymbols, t);
     }
 
     private ComboBox ShapeCombo()
@@ -153,7 +165,7 @@ public sealed class SettingsForm : Form
             ItemHeight = 22,
             Width = 190,
         };
-        combo.Items.Add(NoSymbol);
+        combo.Items.Add(_t.NoSymbol);
         foreach (var s in Enum.GetValues<SymbolShape>()) combo.Items.Add(s);
         combo.DrawItem += (_, e) =>
         {
@@ -161,13 +173,13 @@ public sealed class SettingsForm : Form
             if (e.Index < 0) return;
             var item = combo.Items[e.Index];
             int textX = e.Bounds.X + 4;
-            string text = NoSymbol;
+            string text = _t.NoSymbol;
             if (item is SymbolShape shape)
             {
                 SymbolRenderer.Draw(e.Graphics, new SymbolMark(shape, true, null),
                     new PointF(e.Bounds.X + 13, e.Bounds.Y + e.Bounds.Height / 2f), 16);
                 textX = e.Bounds.X + 28;
-                text = ShapeNames[shape];
+                text = _t.ShapeNames[shape];
             }
             TextRenderer.DrawText(e.Graphics, text, combo.Font, new Point(textX, e.Bounds.Y + 2), e.ForeColor);
             e.DrawFocusRectangle();
@@ -178,14 +190,15 @@ public sealed class SettingsForm : Form
     private FlowLayoutPanel Buttons()
     {
         var p = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(3, 12, 3, 3) };
-        var save = new Button { Text = "บันทึก", AutoSize = true };
-        var cancel = new Button { Text = "ยกเลิก", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var reset = new Button { Text = "คืนค่าเริ่มต้น", AutoSize = true };
+        var save = new Button { Text = _t.Save, AutoSize = true };
+        var cancel = new Button { Text = _t.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
+        var reset = new Button { Text = _t.Reset, AutoSize = true };
         save.Click += (_, _) => TrySave();
         reset.Click += (_, _) =>
         {
             var d = AppSettings.CreateDefault();
             d.KeyPanel = _work.KeyPanel;
+            d.Language = _work.Language;
             LoadValues(d);
         };
         p.Controls.AddRange([save, cancel, reset]);
@@ -209,25 +222,30 @@ public sealed class SettingsForm : Form
     private void TrySave()
     {
         var missing = new List<string>();
-        if (_pickBox.Hotkey is null) missing.Add("กรุณาตั้งคีย์ลัดดูสี");
-        if (_markBox.Hotkey is null) missing.Add("กรุณาตั้งคีย์ลัดแปะสัญลักษณ์");
-        if (_panelBox.Hotkey is null) missing.Add("กรุณาตั้งคีย์ลัดแสดง/ซ่อนแผง");
+        if (_pickBox.Hotkey is null) missing.Add(_t.MissingPick);
+        if (_markBox.Hotkey is null) missing.Add(_t.MissingMark);
+        if (_panelBox.Hotkey is null) missing.Add(_t.MissingPanel);
         if (missing.Count > 0) { ShowProblems(missing); return; }
 
-        _work.PickColor = _pickBox.Hotkey!;
-        _work.MarkSymbols = _markBox.Hotkey!;
-        _work.ToggleKeyPanel = _panelBox.Hotkey!;
-        _work.DetailLevel = (DetailLevel)(Array.FindIndex(_levels, r => r.Checked) + 1);
-        foreach (var (color, combo) in _shapeBoxes) _work.Symbols[color] = SelectedShape(combo);
-        _work.KeyPanel.Opacity = _opacity.Value / 100.0;
-
+        Collect();
         var problems = _work.Validate();
         if (problems.Count > 0) { ShowProblems(problems); return; }
         DialogResult = DialogResult.OK;
     }
 
+    /// <summary>Copies the window's values into the working settings (a cleared hotkey keeps its old value).</summary>
+    private void Collect()
+    {
+        _work.PickColor = _pickBox.Hotkey ?? _work.PickColor;
+        _work.MarkSymbols = _markBox.Hotkey ?? _work.MarkSymbols;
+        _work.ToggleKeyPanel = _panelBox.Hotkey ?? _work.ToggleKeyPanel;
+        _work.DetailLevel = (DetailLevel)(Array.FindIndex(_levels, r => r.Checked) + 1);
+        foreach (var (color, combo) in _shapeBoxes) _work.Symbols[color] = SelectedShape(combo);
+        _work.KeyPanel.Opacity = _opacity.Value / 100.0;
+    }
+
     private void ShowProblems(IEnumerable<string> problems) =>
-        MessageBox.Show(this, string.Join("\n", problems), "ยังบันทึกไม่ได้", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(this, string.Join("\n", problems), _t.CannotSave, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     private static SymbolShape? SelectedShape(ComboBox c) => c.SelectedItem as SymbolShape?;
 
