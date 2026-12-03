@@ -59,6 +59,64 @@ public class ColorNamerTests
         Assert.Equal(Rgb.FromHex("#FF0000"), BasicPalette.Representative(BasicColor.Red));
     }
 
+    // A color word in a CSS name and the basic colors it may describe.
+    private static readonly Dictionary<string, BasicColor[]> FamilyWords = new()
+    {
+        ["Red"] = [BasicColor.Red, BasicColor.Pink],
+        ["Orange"] = [BasicColor.Orange],
+        ["Yellow"] = [BasicColor.Yellow],
+        ["Green"] = [BasicColor.Green],
+        ["Blue"] = [BasicColor.Blue, BasicColor.LightBlue],
+        ["Cyan"] = [BasicColor.LightBlue],
+        ["Purple"] = [BasicColor.Purple],
+        ["Violet"] = [BasicColor.Purple, BasicColor.Pink],
+        ["Magenta"] = [BasicColor.Pink, BasicColor.Purple],
+        ["Pink"] = [BasicColor.Pink],
+        ["Brown"] = [BasicColor.Brown],
+        ["Chocolate"] = [BasicColor.Brown],
+        ["Gray"] = [BasicColor.Gray],
+        ["White"] = [BasicColor.White],
+        ["Black"] = [BasicColor.Black],
+    };
+
+    [Theory]
+    [InlineData("#ED7D31")] [InlineData("#4472C4")] [InlineData("#A5A5A5")]
+    [InlineData("#FFC000")] [InlineData("#5B9BD5")] [InlineData("#70AD47")]
+    [InlineData("#C55A11")] [InlineData("#F4B183")] [InlineData("#843C0C")]
+    public void Excel_colors_get_a_name_in_the_same_family_as_level_1(string hex)
+    {
+        var c = Rgb.FromHex(hex);
+        var basic = ColorNamer.Basic(c);
+        var name = ColorNamer.CssName(c);
+        Assert.Equal(basic, ColorNamer.Basic(CssPalette.Colors.Single(e => e.Name == name).Color));
+        foreach (var word in name.Split(' '))
+            if (FamilyWords.TryGetValue(word, out var allowed))
+                Assert.True(allowed.Contains(basic), $"{hex} is {basic} but named '{name}'");
+    }
+
+    [Fact]
+    public void Excel_orange_is_not_called_chocolate()
+        => Assert.NotEqual("Chocolate", ColorNamer.CssName(Rgb.FromHex("#ED7D31")));
+
+    [Fact]
+    public void No_name_contains_a_color_word_that_contradicts_level_1()
+    {
+        var bad = new List<string>();
+        for (int r = 0; r < 256; r += 17)
+            for (int g = 0; g < 256; g += 17)
+                for (int b = 0; b < 256; b += 17)
+                {
+                    var c = new Rgb((byte)r, (byte)g, (byte)b);
+                    var name = ColorNamer.CssName(c);
+                    if (CssPalette.Colors.Any(e => e.Color == c)) continue; // exact standard colors keep their own name
+                    var basic = ColorNamer.Basic(c);
+                    foreach (var word in name.Split(' '))
+                        if (FamilyWords.TryGetValue(word, out var allowed) && !allowed.Contains(basic))
+                            bad.Add($"{c.ToHex()} {basic} → {name}");
+                }
+        Assert.True(bad.Count == 0, $"{bad.Count} contradictions, e.g. {string.Join("; ", bad.Take(8))}");
+    }
+
     [Fact]
     public void Thai_names()
         => Assert.Equal("แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง ชมพู น้ำตาล เทา ดำ ขาว",
