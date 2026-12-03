@@ -26,7 +26,7 @@ public sealed class CaptureOverlayForm : Form
     private readonly Func<Rgb, string>? _describe;
     private readonly UiText _t;
     private double _fontScale;
-    private Font? _nameFont, _hintFont;
+    private Font? _nameFont, _hintFont, _dragFont;
     private Point _mouse;            // client coordinates
     private Point? _dragStart;
     private Rectangle _lastDrawn;
@@ -87,6 +87,7 @@ public sealed class CaptureOverlayForm : Form
     {
         _nameFont?.Dispose();
         _hintFont?.Dispose();
+        _dragFont?.Dispose();
         base.OnFormClosed(e);
     }
 
@@ -167,7 +168,13 @@ public sealed class CaptureOverlayForm : Form
             r.Inflate(140, 40);
             return r;
         }
-        return new Rectangle(_mouse.X - 10, _mouse.Y - 10, 400, 60);
+        // Same rectangle the hint is drawn in, so nothing is left behind when the mouse moves.
+        using (var g = CreateGraphics())
+        {
+            var hint = Rectangle.Ceiling(HintRect(g));
+            hint.Inflate(4, 4);
+            return hint;
+        }
     }
 
     private double ScaleAtCursor() =>
@@ -182,6 +189,8 @@ public sealed class CaptureOverlayForm : Form
         _fontScale = scale;
         _nameFont?.Dispose();
         _hintFont?.Dispose();
+        _dragFont?.Dispose();
+        _dragFont = new Font("Segoe UI", (float)(15 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
         _nameFont = new Font("Segoe UI", (float)(20 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
         _hintFont = new Font("Segoe UI", (float)(12 * scale), FontStyle.Regular, GraphicsUnit.Pixel);
     }
@@ -257,14 +266,24 @@ public sealed class CaptureOverlayForm : Form
         g.DrawRectangle(black, r);
     }
 
+    /// <summary>Where the drag hint goes: sized to its text, beside the cursor, kept on screen.</summary>
+    private RectangleF HintRect(Graphics g)
+    {
+        EnsureFonts();
+        var size = g.MeasureString(_t.DragHint, _dragFont!);
+        float w = size.Width + Px(8), h = size.Height + Px(4), off = Px(16);
+        float x = _mouse.X + off, y = _mouse.Y + off;
+        if (x + w > ClientSize.Width) x = _mouse.X - off - w;
+        if (y + h > ClientSize.Height) y = _mouse.Y - off - h;
+        return new RectangleF(Math.Max(0, x), Math.Max(0, y), w, h);
+    }
+
     private void DrawHint(Graphics g)
     {
-        var text = _t.DragHint;
-        using var font = new Font("Segoe UI", 11f, FontStyle.Bold);
-        var size = g.MeasureString(text, font);
-        var rect = new RectangleF(_mouse.X + 16, _mouse.Y + 16, size.Width + 8, size.Height + 4);
+        var rect = HintRect(g);
         g.FillRectangle(Brushes.Black, rect);
-        g.DrawString(text, font, Brushes.White, rect.X + 4, rect.Y + 2);
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.DrawString(_t.DragHint, _dragFont!, Brushes.White, rect.X + Px(4), rect.Y + Px(2));
     }
 
     private static Rectangle DragRect(Point a, Point b) =>
