@@ -12,7 +12,7 @@ public static class ChartAnalyzer
     {
         var clusters = ColorClusterer.Cluster(img, o);
         if (clusters.TooManyColors) return new AnalysisResult([], [], TooManyColors: true);
-        var regions = RegionFinder.Find(clusters, img.Width, img.Height, o);
+        var regions = GlowFilter.Remove(RegionFinder.Find(clusters, img.Width, img.Height, o), clusters, img.Width, img.Height, o);
         var used = regions.Select(r => r.ClusterId).ToHashSet();
         var (marks, legend) = SymbolAssigner.Assign(clusters.Clusters.Where(c => used.Contains(c.Id)), map);
         var placements = regions
