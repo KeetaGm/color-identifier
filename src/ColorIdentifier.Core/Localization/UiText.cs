@@ -51,6 +51,7 @@ public sealed class UiText
     public required string HotkeyPick { get; init; }
     public required string HotkeyMark { get; init; }
     public required string HotkeyPanel { get; init; }
+    public required string HotkeyCapture { get; init; }
     public required string HotkeyHelp { get; init; }
     public required string GroupDetail { get; init; }
     public required Func<int, string> LevelLabel { get; init; }
@@ -66,6 +67,7 @@ public sealed class UiText
     public required string MissingPick { get; init; }
     public required string MissingMark { get; init; }
     public required string MissingPanel { get; init; }
+    public required string MissingCapture { get; init; }
 
     // Validation
     public required Func<string, string> HotkeyNeedsModifier { get; init; }
@@ -109,6 +111,7 @@ public sealed class UiText
         HotkeyPick = "ดูสี",
         HotkeyMark = "แปะสัญลักษณ์",
         HotkeyPanel = "แสดง/ซ่อนแผง",
+        HotkeyCapture = "แคปภาพพร้อมสัญลักษณ์",
         HotkeyHelp = "คลิกช่องแล้วกดปุ่มผสม เช่น Ctrl+Alt+C\n(Backspace = ล้าง)",
         GroupDetail = "ความละเอียดชื่อสี",
         LevelLabel = level => $"ระดับ {level}",
@@ -138,6 +141,7 @@ public sealed class UiText
         MissingPick = "กรุณาตั้งคีย์ลัดดูสี",
         MissingMark = "กรุณาตั้งคีย์ลัดแปะสัญลักษณ์",
         MissingPanel = "กรุณาตั้งคีย์ลัดแสดง/ซ่อนแผง",
+        MissingCapture = "กรุณาตั้งคีย์ลัดแคปภาพพร้อมสัญลักษณ์",
 
         HotkeyNeedsModifier = key => $"คีย์ลัด {key} ต้องมี Ctrl, Alt หรือ Win",
         HotkeyDuplicate = key => $"คีย์ลัด {key} ถูกใช้ซ้ำ",
@@ -181,6 +185,7 @@ public sealed class UiText
         HotkeyPick = "Identify color",
         HotkeyMark = "Mark with symbols",
         HotkeyPanel = "Show/hide panel",
+        HotkeyCapture = "Capture with symbols",
         HotkeyHelp = "Click a box, then press a key combination, e.g. Ctrl+Alt+C\n(Backspace = clear)",
         GroupDetail = "Color name detail",
         LevelLabel = level => $"Level {level}",
@@ -210,6 +215,7 @@ public sealed class UiText
         MissingPick = "Please set the Identify color shortcut",
         MissingMark = "Please set the Mark with symbols shortcut",
         MissingPanel = "Please set the Show/hide panel shortcut",
+        MissingCapture = "Please set the Capture with symbols shortcut",
 
         HotkeyNeedsModifier = key => $"Shortcut {key} needs Ctrl, Alt or Win",
         HotkeyDuplicate = key => $"Shortcut {key} is used more than once",

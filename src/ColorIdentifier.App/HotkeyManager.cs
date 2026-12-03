@@ -3,7 +3,7 @@ using ColorIdentifier.Core.Settings;
 
 namespace ColorIdentifier.App;
 
-public enum HotkeyAction { PickColor = 1, MarkSymbols = 2, ToggleKeyPanel = 3 }
+public enum HotkeyAction { PickColor = 1, MarkSymbols = 2, ToggleKeyPanel = 3, CaptureMarked = 4 }
 
 /// <summary>Registers system-wide hotkeys on a hidden message-only window.</summary>
 public sealed class HotkeyManager : NativeWindow, IDisposable
@@ -25,6 +25,7 @@ public sealed class HotkeyManager : NativeWindow, IDisposable
                      (HotkeyAction.PickColor, s.PickColor),
                      (HotkeyAction.MarkSymbols, s.MarkSymbols),
                      (HotkeyAction.ToggleKeyPanel, s.ToggleKeyPanel),
+                     (HotkeyAction.CaptureMarked, s.CaptureMarked),
                  })
         {
             var ok = NativeMethods.RegisterHotKey(Handle, (int)action,

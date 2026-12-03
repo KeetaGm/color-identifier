@@ -18,10 +18,12 @@ public sealed class AppSettings
     internal static readonly Hotkey DefaultPickColor = new(KeyModifiers.Control | KeyModifiers.Alt, 'C');
     internal static readonly Hotkey DefaultMarkSymbols = new(KeyModifiers.Control | KeyModifiers.Alt, 'S');
     internal static readonly Hotkey DefaultToggleKeyPanel = new(KeyModifiers.Control | KeyModifiers.Alt, 'L');
+    internal static readonly Hotkey DefaultCaptureMarked = new(KeyModifiers.Control | KeyModifiers.Alt, 'P');
 
     public Hotkey PickColor { get; set; } = DefaultPickColor;
     public Hotkey MarkSymbols { get; set; } = DefaultMarkSymbols;
     public Hotkey ToggleKeyPanel { get; set; } = DefaultToggleKeyPanel;
+    public Hotkey CaptureMarked { get; set; } = DefaultCaptureMarked;
     public DetailLevel DetailLevel { get; set; } = DetailLevel.Basic;
     public Language Language { get; set; } = Language.Thai;
     public Dictionary<BasicColor, SymbolShape?> Symbols { get; set; } = DefaultSymbols();
@@ -35,6 +37,7 @@ public sealed class AppSettings
         PickColor = PickColor,
         MarkSymbols = MarkSymbols,
         ToggleKeyPanel = ToggleKeyPanel,
+        CaptureMarked = CaptureMarked,
         DetailLevel = DetailLevel,
         Language = Language,
         Symbols = new Dictionary<BasicColor, SymbolShape?>(Symbols),
@@ -69,7 +72,7 @@ public sealed class AppSettings
 
     internal IEnumerable<string> HotkeyProblems()
     {
-        var keys = new[] { PickColor, MarkSymbols, ToggleKeyPanel };
+        var keys = new[] { PickColor, MarkSymbols, ToggleKeyPanel, CaptureMarked };
         foreach (var k in keys)
             if ((k.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Win)) == 0)
                 yield return UiText.For(Language).HotkeyNeedsModifier(k.ToString());

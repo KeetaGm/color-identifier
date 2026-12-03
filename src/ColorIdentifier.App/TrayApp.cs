@@ -96,6 +96,7 @@ public sealed class TrayApp : ApplicationContext
             case HotkeyAction.PickColor: PickColor(); break;
             case HotkeyAction.MarkSymbols: MarkSymbols(); break;
             case HotkeyAction.ToggleKeyPanel: ToggleKeyPanel(); break;
+            case HotkeyAction.CaptureMarked: CaptureMarked(); break;
         }
     }
 
@@ -113,7 +114,8 @@ public sealed class TrayApp : ApplicationContext
     {
         HotkeyAction.PickColor => _settings.PickColor,
         HotkeyAction.MarkSymbols => _settings.MarkSymbols,
-        _ => _settings.ToggleKeyPanel,
+        HotkeyAction.ToggleKeyPanel => _settings.ToggleKeyPanel,
+        _ => _settings.CaptureMarked,
     };
 
     private void PickColor()

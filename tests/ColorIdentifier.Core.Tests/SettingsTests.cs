@@ -36,6 +36,35 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Capture_hotkey_has_a_default_and_round_trips()
+    {
+        var s = AppSettings.CreateDefault();
+        Assert.Equal("Ctrl+Alt+P", s.CaptureMarked.ToString());
+        Assert.Equal(s.CaptureMarked, s.Clone().CaptureMarked);
+
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "settings.json");
+        var store = new SettingsStore(path);
+        Assert.True(Hotkey.TryParse("Ctrl+Shift+F9", out var custom));
+        s.CaptureMarked = custom!;
+        store.Save(s);
+        Assert.Equal("Ctrl+Shift+F9", store.Load().CaptureMarked.ToString());
+
+        // A settings file from before this hotkey existed gets the default.
+        File.WriteAllText(path, """{"PickColor":"Ctrl+Alt+C"}""");
+        Assert.Equal("Ctrl+Alt+P", store.Load().CaptureMarked.ToString());
+    }
+
+    [Fact]
+    public void Capture_hotkey_takes_part_in_validation()
+    {
+        var s = AppSettings.CreateDefault();
+        s.CaptureMarked = s.PickColor;
+        Assert.Single(s.Validate());
+        s.CaptureMarked = new Hotkey(KeyModifiers.Shift, 'P');
+        Assert.Single(s.Validate());
+    }
+
+    [Fact]
     public void Hotkey_parse_roundtrip()
     {
         Assert.True(Hotkey.TryParse("Alt+Ctrl+F5", out var h));

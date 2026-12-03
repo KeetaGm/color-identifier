@@ -45,6 +45,7 @@ public sealed class SettingsStore(string path)
         s.PickColor = ReadHotkey(o, "PickColor") ?? s.PickColor;
         s.MarkSymbols = ReadHotkey(o, "MarkSymbols") ?? s.MarkSymbols;
         s.ToggleKeyPanel = ReadHotkey(o, "ToggleKeyPanel") ?? s.ToggleKeyPanel;
+        s.CaptureMarked = ReadHotkey(o, "CaptureMarked") ?? s.CaptureMarked;
         if (ReadEnum<DetailLevel>(o["DetailLevel"]) is { } level) s.DetailLevel = level;
         if (ReadEnum<Language>(o["Language"]) is { } language) s.Language = language;
 
@@ -73,6 +74,7 @@ public sealed class SettingsStore(string path)
             s.PickColor = AppSettings.DefaultPickColor;
             s.MarkSymbols = AppSettings.DefaultMarkSymbols;
             s.ToggleKeyPanel = AppSettings.DefaultToggleKeyPanel;
+            s.CaptureMarked = AppSettings.DefaultCaptureMarked;
         }
         if (s.SymbolProblems().Any()) ResolveSymbolClashes(s.Symbols, chosen);
         return s;
@@ -88,6 +90,7 @@ public sealed class SettingsStore(string path)
             ["PickColor"] = s.PickColor.ToString(),
             ["MarkSymbols"] = s.MarkSymbols.ToString(),
             ["ToggleKeyPanel"] = s.ToggleKeyPanel.ToString(),
+            ["CaptureMarked"] = s.CaptureMarked.ToString(),
             ["DetailLevel"] = s.DetailLevel.ToString(),
             ["Language"] = s.Language.ToString(),
             ["Symbols"] = symbols,

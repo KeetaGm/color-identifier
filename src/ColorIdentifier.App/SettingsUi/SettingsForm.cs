@@ -12,7 +12,7 @@ public sealed class SettingsForm : Form
     private readonly AppSettings _work;
     private readonly UiText _t;
     private readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
-    private readonly HotkeyBox _pickBox = new(), _markBox = new(), _panelBox = new();
+    private readonly HotkeyBox _pickBox = new(), _markBox = new(), _panelBox = new(), _captureBox = new();
     private readonly RadioButton[] _levels = new RadioButton[3];
     private readonly Dictionary<BasicColor, ComboBox> _shapeBoxes = [];
     private readonly TrackBar _opacity = new() { Minimum = 30, Maximum = 100, TickFrequency = 10, Width = 220 };
@@ -94,6 +94,7 @@ public sealed class SettingsForm : Form
         AddRow(t, _t.HotkeyPick, _pickBox);
         AddRow(t, _t.HotkeyMark, _markBox);
         AddRow(t, _t.HotkeyPanel, _panelBox);
+        AddRow(t, _t.HotkeyCapture, _captureBox);
         t.Controls.Add(new Label
         {
             Text = _t.HotkeyHelp,
@@ -212,6 +213,7 @@ public sealed class SettingsForm : Form
         _pickBox.Hotkey = s.PickColor;
         _markBox.Hotkey = s.MarkSymbols;
         _panelBox.Hotkey = s.ToggleKeyPanel;
+        _captureBox.Hotkey = s.CaptureMarked;
         _levels[(int)s.DetailLevel - 1].Checked = true;
         foreach (var (color, combo) in _shapeBoxes)
             combo.SelectedIndex = s.Symbols.GetValueOrDefault(color) is { } shape ? (int)shape + 1 : 0;
@@ -225,6 +227,7 @@ public sealed class SettingsForm : Form
         if (_pickBox.Hotkey is null) missing.Add(_t.MissingPick);
         if (_markBox.Hotkey is null) missing.Add(_t.MissingMark);
         if (_panelBox.Hotkey is null) missing.Add(_t.MissingPanel);
+        if (_captureBox.Hotkey is null) missing.Add(_t.MissingCapture);
         if (missing.Count > 0) { ShowProblems(missing); return; }
 
         Collect();
@@ -239,6 +242,7 @@ public sealed class SettingsForm : Form
         _work.PickColor = _pickBox.Hotkey ?? _work.PickColor;
         _work.MarkSymbols = _markBox.Hotkey ?? _work.MarkSymbols;
         _work.ToggleKeyPanel = _panelBox.Hotkey ?? _work.ToggleKeyPanel;
+        _work.CaptureMarked = _captureBox.Hotkey ?? _work.CaptureMarked;
         _work.DetailLevel = (DetailLevel)(Array.FindIndex(_levels, r => r.Checked) + 1);
         foreach (var (color, combo) in _shapeBoxes) _work.Symbols[color] = SelectedShape(combo);
         _work.KeyPanel.Opacity = _opacity.Value / 100.0;
