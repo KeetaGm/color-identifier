@@ -23,6 +23,8 @@ public sealed class TrayApp : ApplicationContext
     private SymbolOverlayForm? _overlay;
     private EscKeyWatcher? _esc;
     private KeyPanelForm? _keyPanel;
+    private CaptureButtonForm? _captureButton;
+    private string? _balloonOpensFile;   // a snapshot balloon opens the saved image when clicked
 
     public TrayApp()
     {
@@ -32,12 +34,17 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("ดูสี", null, (_, _) => PickColor());
         menu.Items.Add("แปะสัญลักษณ์", null, (_, _) => MarkSymbols());
         menu.Items.Add("ลบสัญลักษณ์", null, (_, _) => ClearSymbols());
+        var captureItem = menu.Items.Add("แคปภาพพร้อมสัญลักษณ์", null, (_, _) => CaptureMarked());
         menu.Items.Add("แสดง/ซ่อนแผงสัญลักษณ์", null, (_, _) => ToggleKeyPanel());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("ตั้งค่า…", null, (_, _) => OpenSettings());
         menu.Items.Add("ออก", null, (_, _) => ExitThread());
         // While a picker or the settings window is open, the menu would act behind it.
-        menu.Opening += (_, e) => e.Cancel = _busy;
+        menu.Opening += (_, e) =>
+        {
+            e.Cancel = _busy;
+            captureItem.Enabled = _overlay is not null;
+        };
 
         _tray = new NotifyIcon
         {
@@ -47,6 +54,7 @@ public sealed class TrayApp : ApplicationContext
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => PickColor();
+        _tray.BalloonTipClicked += (_, _) => OpenSnapshot();
 
         _hotkeys.Pressed += OnHotkey;
         bool hotkeysOk = RegisterHotkeys();
@@ -171,11 +179,15 @@ public sealed class TrayApp : ApplicationContext
                 _overlay = null;
                 _esc?.Dispose();
                 _esc = null;
+                _captureButton?.Close();
+                _captureButton = null;
             };
             _overlay = overlay;
             _esc = new EscKeyWatcher();
             _esc.EscPressed += ClearSymbols;
             overlay.Show();
+            _captureButton = new CaptureButtonForm(overlay.LegendBounds, overlay.DpiScale, CaptureMarked);
+            _captureButton.Show();
         }
         finally
         {
@@ -184,6 +196,49 @@ public sealed class TrayApp : ApplicationContext
     }
 
     private void ClearSymbols() => _overlay?.Close();
+
+    /// <summary>Saves what is on screen under the marks, with the marks, and copies it to the clipboard.</summary>
+    private void CaptureMarked()
+    {
+        if (_overlay is null)
+        {
+            ShowBalloon("ยังไม่มีสัญลักษณ์บนจอ กดแปะสัญลักษณ์ก่อน", ToolTipIcon.Info);
+            return;
+        }
+        using var shot = _overlay.Snapshot();
+        string? path = null;
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "ColorIdentifier");
+            Directory.CreateDirectory(dir);
+            path = Path.Combine(dir, $"ColorIdentifier_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+            shot.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+        {
+            path = null;
+        }
+        bool copied;
+        try { Clipboard.SetImage(shot); copied = true; }
+        catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
+
+        var text = (path, copied) switch
+        {
+            (not null, true) => $"บันทึกภาพแล้ว และคัดลอกไว้ในคลิปบอร์ด\n{path}\n(คลิกเพื่อเปิดภาพ)",
+            (not null, false) => $"บันทึกภาพแล้ว\n{path}\n(คลิกเพื่อเปิดภาพ)",
+            (null, true) => "คัดลอกภาพไว้ในคลิปบอร์ดแล้ว (บันทึกไฟล์ไม่สำเร็จ)",
+            _ => "แคปภาพไม่สำเร็จ",
+        };
+        ShowBalloon(text, path is null && !copied ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        _balloonOpensFile = path;
+    }
+
+    private void OpenSnapshot()
+    {
+        if (_balloonOpensFile is not { } path || !File.Exists(path)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { /* no app registered for PNG */ }
+    }
 
     private void ToggleKeyPanel()
     {
@@ -246,11 +301,16 @@ public sealed class TrayApp : ApplicationContext
         return stream is null ? SystemIcons.Application : new Icon(stream, SystemInformation.SmallIconSize);
     }
 
-    private void ShowBalloon(string text, ToolTipIcon icon) => _tray.ShowBalloonTip(5000, AppTitle, text, icon);
+    private void ShowBalloon(string text, ToolTipIcon icon)
+    {
+        _balloonOpensFile = null; // only a snapshot balloon (which sets it right after) opens a file
+        _tray.ShowBalloonTip(5000, AppTitle, text, icon);
+    }
 
     protected override void ExitThreadCore()
     {
         _overlay?.Close();
+        _captureButton?.Close();
         _esc?.Dispose();
         _keyPanel?.Dispose();
         _hotkeys.Dispose();

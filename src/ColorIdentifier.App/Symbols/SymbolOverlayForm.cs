@@ -45,6 +45,27 @@ public sealed class SymbolOverlayForm : Form
         _watch.Tick += (_, _) => CheckForChange();
     }
 
+    /// <summary>The legend box, in screen coordinates.</summary>
+    public Rectangle LegendBounds => _legendRect;
+
+    /// <summary>DPI scale (DPI / 96) of the monitor the marks are on.</summary>
+    public double DpiScale => _scale;
+
+    /// <summary>
+    /// What the user sees: the screen under the marks and legend (this window is excluded from captures) with
+    /// the symbols and legend drawn on top.
+    /// </summary>
+    public Bitmap Snapshot()
+    {
+        var area = new RectI(Left, Top, Width, Height);
+        var shot = ScreenCapture.NewBuffer(area);
+        ScreenCapture.CaptureInto(shot, area);
+        using var layer = Render();
+        using var g = Graphics.FromImage(shot);
+        g.DrawImage(layer, new Rectangle(0, 0, layer.Width, layer.Height)); // explicit size: no DPI rescaling
+        return shot;
+    }
+
     protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
