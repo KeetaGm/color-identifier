@@ -43,6 +43,9 @@ public sealed class UiText
     public required string Copied { get; init; }
     public required string KeyPanelTitle { get; init; }
     public required string CaptureButton { get; init; }
+    public required string RemoveMarks { get; init; }
+    public required string RemoveDone { get; init; }
+    public required string RemoveHint { get; init; }
 
     // Settings window
     public required string SettingsTitle { get; init; }
@@ -104,6 +107,9 @@ public sealed class UiText
         Copied = "คัดลอกแล้ว",
         KeyPanelTitle = "สัญลักษณ์สี",
         CaptureButton = "แคปภาพพร้อมสัญลักษณ์",
+        RemoveMarks = "เลือกลบสัญลักษณ์",
+        RemoveDone = "เสร็จ",
+        RemoveHint = "คลิกสัญลักษณ์ = ลบตัวนั้น\nคลิกแถวในกล่อง = ลบทั้งสี",
 
         SettingsTitle = "ตั้งค่า — ตัวช่วยบอกสี",
         GroupLanguage = "ภาษา / Language",
@@ -178,6 +184,9 @@ public sealed class UiText
         Copied = "Copied",
         KeyPanelTitle = "Color symbols",
         CaptureButton = "Capture with symbols",
+        RemoveMarks = "Remove symbols…",
+        RemoveDone = "Done",
+        RemoveHint = "Click a symbol to remove it\nClick a legend row to remove that color",
 
         SettingsTitle = "Settings — Color Helper",
         GroupLanguage = "Language",

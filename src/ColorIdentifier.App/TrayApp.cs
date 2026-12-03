@@ -23,7 +23,7 @@ public sealed class TrayApp : ApplicationContext
     private SymbolOverlayForm? _overlay;
     private EscKeyWatcher? _esc;
     private KeyPanelForm? _keyPanel;
-    private CaptureButtonForm? _captureButton;
+    private OverlayToolbarForm? _toolbar;
     private string? _balloonOpensFile;   // a snapshot balloon opens the saved image when clicked
     private ToolStripItem? _captureItem;
 
@@ -197,15 +197,15 @@ public sealed class TrayApp : ApplicationContext
                 _overlay = null;
                 _esc?.Dispose();
                 _esc = null;
-                _captureButton?.Close();
-                _captureButton = null;
+                _toolbar?.Close();
+                _toolbar = null;
             };
             _overlay = overlay;
             _esc = new EscKeyWatcher();
-            _esc.EscPressed += ClearSymbols;
+            _esc.EscPressed += OnEscape;
             overlay.Show();
-            _captureButton = new CaptureButtonForm(overlay.LegendBounds, overlay.DpiScale, T.CaptureButton, CaptureMarked);
-            _captureButton.Show();
+            _toolbar = new OverlayToolbarForm(overlay.LegendBounds, overlay.DpiScale, T, CaptureMarked, ToggleRemoveMode);
+            _toolbar.Show();
         }
         finally
         {
@@ -214,6 +214,20 @@ public sealed class TrayApp : ApplicationContext
     }
 
     private void ClearSymbols() => _overlay?.Close();
+
+    /// <summary>Esc leaves remove mode first; otherwise it clears the marks.</summary>
+    private void OnEscape()
+    {
+        if (_overlay is { RemoveMode: true }) ToggleRemoveMode();
+        else ClearSymbols();
+    }
+
+    private void ToggleRemoveMode()
+    {
+        if (_overlay is null) return;
+        _overlay.RemoveMode = !_overlay.RemoveMode;
+        _toolbar?.SetRemoveMode(_overlay.RemoveMode);
+    }
 
     /// <summary>Saves what is on screen under the marks, with the marks, and copies it to the clipboard.</summary>
     private void CaptureMarked()
@@ -328,7 +342,7 @@ public sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         _overlay?.Close();
-        _captureButton?.Close();
+        _toolbar?.Close();
         _esc?.Dispose();
         _keyPanel?.Dispose();
         _hotkeys.Dispose();
