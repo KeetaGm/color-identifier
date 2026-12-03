@@ -62,9 +62,47 @@ public static class ScreenCapture
         return NativeMethods.GetDpiForMonitor(mon, 0, out var dpiX, out _) == 0 ? dpiX / 96.0 : 1.0;
     }
 
+    /// <summary>A bitmap the size of <paramref name="area"/> for <see cref="CaptureInto"/>.</summary>
+    public static Bitmap NewBuffer(RectI area) =>
+        new(Math.Max(1, area.Width), Math.Max(1, area.Height), PixelFormat.Format32bppArgb);
+
+    /// <summary>Copies the screen area into an existing bitmap of the same size (no new allocation).</summary>
+    public static void CaptureInto(Bitmap buffer, RectI area)
+    {
+        using var g = Graphics.FromImage(buffer);
+        g.CopyFromScreen(area.X, area.Y, 0, 0, new Size(area.Width, area.Height), CopyPixelOperation.SourceCopy);
+    }
+
+    /// <summary>
+    /// Reads only the pixels on a <paramref name="step"/>-spaced grid, in the same order as
+    /// <see cref="ChangeDetector.Sample"/>.
+    /// </summary>
+    public static Rgb[] Sample(Bitmap bmp, int step)
+    {
+        var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            int cols = (bmp.Width + step - 1) / step, rows = (bmp.Height + step - 1) / step;
+            var s = new Rgb[cols * rows];
+            var px = new byte[4];
+            int k = 0;
+            for (int y = 0; y < bmp.Height; y += step)
+                for (int x = 0; x < bmp.Width; x += step)
+                {
+                    Marshal.Copy(data.Scan0 + y * data.Stride + x * 4, px, 0, 4);
+                    s[k++] = new Rgb(px[2], px[1], px[0]);
+                }
+            return s;
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+    }
+
     private static Bitmap CaptureBitmap(RectI area)
     {
-        var bmp = new Bitmap(Math.Max(1, area.Width), Math.Max(1, area.Height), PixelFormat.Format32bppArgb);
+        var bmp = NewBuffer(area);
         using var g = Graphics.FromImage(bmp);
         // CopyFromScreen rejects SourceCopy|CaptureBlt; with DWM composition plain SourceCopy
         // already includes layered windows (ours are excluded via WDA_EXCLUDEFROMCAPTURE).

@@ -46,12 +46,15 @@ public sealed class SettingsStore(string path)
         s.ToggleKeyPanel = ReadHotkey(o, "ToggleKeyPanel") ?? s.ToggleKeyPanel;
         if (ReadEnum<DetailLevel>(o["DetailLevel"]) is { } level) s.DetailLevel = level;
 
+        var chosen = new HashSet<BasicColor>();   // colors the file sets to something other than the default
+        var defaults = AppSettings.DefaultSymbols();
         if (o["Symbols"] is JsonObject sym)
             foreach (var color in Enum.GetValues<BasicColor>())
                 if (sym.TryGetPropertyValue(color.ToString(), out var node))
                 {
                     if (node is null) s.Symbols[color] = null;
                     else if (ReadEnum<SymbolShape>(node) is { } shape) s.Symbols[color] = shape;
+                    if (s.Symbols[color] != defaults[color]) chosen.Add(color);
                 }
 
         if (o["KeyPanel"] is JsonObject kp)
@@ -69,7 +72,7 @@ public sealed class SettingsStore(string path)
             s.MarkSymbols = AppSettings.DefaultMarkSymbols;
             s.ToggleKeyPanel = AppSettings.DefaultToggleKeyPanel;
         }
-        if (s.SymbolProblems().Any()) s.Symbols = AppSettings.DefaultSymbols();
+        if (s.SymbolProblems().Any()) ResolveSymbolClashes(s.Symbols, chosen);
         return s;
     }
 
@@ -98,6 +101,26 @@ public sealed class SettingsStore(string path)
         var tmp = Path + ".tmp";
         File.WriteAllText(tmp, o.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Move(tmp, Path, overwrite: true);
+    }
+
+    /// <summary>
+    /// Keeps the symbols the user chose (first in color order wins between two chosen ones) and moves every
+    /// other clashing color to the first unused shape, so no two colors share a symbol.
+    /// </summary>
+    private static void ResolveSymbolClashes(Dictionary<BasicColor, SymbolShape?> symbols, HashSet<BasicColor> chosen)
+    {
+        var used = new HashSet<SymbolShape>();
+        var needShape = new List<BasicColor>();
+        var order = Enum.GetValues<BasicColor>().OrderBy(c => chosen.Contains(c) ? 0 : 1).ThenBy(c => c);
+        foreach (var color in order)
+        {
+            if (symbols[color] is not { } shape) continue;
+            if (used.Add(shape)) continue;
+            needShape.Add(color);
+        }
+        var free = new Queue<SymbolShape>(Enum.GetValues<SymbolShape>().Where(sh => !used.Contains(sh)));
+        foreach (var color in needShape)
+            symbols[color] = free.Count > 0 ? free.Dequeue() : null;
     }
 
     private static Hotkey? ReadHotkey(JsonObject o, string name) =>

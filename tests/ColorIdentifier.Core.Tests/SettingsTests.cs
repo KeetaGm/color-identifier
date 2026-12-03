@@ -72,6 +72,21 @@ public class SettingsTests
         Assert.Equal(12, partial.Symbols.Count);                          // missing colors filled
     }
 
+    [Fact]
+    public void Store_keeps_the_users_symbol_when_it_clashes_with_a_default()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{"Symbols":{"Red":"Triangle","Pink":"Star"}}""");
+        var s = new SettingsStore(path).Load();
+        Assert.Equal(SymbolShape.Triangle, s.Symbols[BasicColor.Red]);   // the user's choice stays
+        Assert.Equal(SymbolShape.Star, s.Symbols[BasicColor.Pink]);
+        Assert.NotNull(s.Symbols[BasicColor.Green]);                     // default it clashed with is moved…
+        Assert.NotNull(s.Symbols[BasicColor.Yellow]);
+        Assert.Equal(SymbolShape.Circle, s.Symbols[BasicColor.Blue]);    // …and untouched colors stay put
+        Assert.Empty(s.Validate());
+    }
+
     [Theory]
     [InlineData("""{"PickColor":"Ctrl+Alt+C","PickColor":"Ctrl+Alt+X"}""")]
     [InlineData("""{"Symbols":{"Red":"Star","Red":"Square"}}""")]

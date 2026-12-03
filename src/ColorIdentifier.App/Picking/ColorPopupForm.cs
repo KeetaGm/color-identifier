@@ -1,3 +1,4 @@
+using ColorIdentifier.App.Capture;
 using ColorIdentifier.App.Native;
 using ColorIdentifier.Core.Analysis;
 using ColorIdentifier.Core.Colors;
@@ -10,19 +11,23 @@ public sealed class ColorPopupForm : Form
     private static ColorPopupForm? _current;
     private readonly string _text;
     private readonly Label _label;
+    private readonly Font _font;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 3000 };
 
-    private ColorPopupForm(Rgb color, string text)
+    /// <param name="scale">DPI scale (DPI / 96) of the monitor the popup appears on.</param>
+    private ColorPopupForm(Rgb color, string text, double scale)
     {
+        int Px(double v) => (int)Math.Round(v * scale);
         _text = text;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None; // sized explicitly for the target monitor below
         ShowInTaskbar = false;
         TopMost = true;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         BackColor = Color.White;
-        Padding = new Padding(8);
+        Padding = new Padding(Px(8));
         Cursor = Cursors.Hand;
 
         var layout = new FlowLayoutPanel
@@ -31,21 +36,24 @@ public sealed class ColorPopupForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = false,
             BackColor = Color.White,
+            Margin = Padding.Empty,
         };
         var swatch = new Panel
         {
-            Size = new Size(32, 32),
+            Size = new Size(Px(32), Px(32)),
             BackColor = Color.FromArgb(color.R, color.G, color.B),
             BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(0, 0, 8, 0),
+            Margin = new Padding(0, 0, Px(8), 0),
         };
+        // 16 pt at this monitor's DPI, in pixels, so the text is the same physical size on every screen.
+        _font = new Font("Segoe UI", (float)(16 * 96 / 72.0 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
         _label = new Label
         {
             AutoSize = true,
             Text = text,
-            Font = new Font("Segoe UI", 16f, FontStyle.Bold),
+            Font = _font,
             ForeColor = Color.Black,
-            Margin = new Padding(0, 2, 0, 0),
+            Margin = new Padding(0, Px(2), 0, 0),
         };
         layout.Controls.Add(swatch);
         layout.Controls.Add(_label);
@@ -67,20 +75,39 @@ public sealed class ColorPopupForm : Form
         }
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        // Already sized for its monitor; don't let WinForms rescale it on the way there.
+        if (m.Msg == NativeMethods.WM_DPICHANGED) { m.Result = IntPtr.Zero; return; }
+        base.WndProc(ref m);
+    }
+
     public static void ShowAt(PointI screen, Rgb color, string text)
     {
         _current?.Close();
-        var f = new ColorPopupForm(color, text);
+        var scale = ScreenCapture.ScaleAt(new RectI(screen.X, screen.Y, 1, 1));
+        var f = new ColorPopupForm(color, text, scale);
         _current = f;
-        f.FormClosed += (_, _) => { if (_current == f) _current = null; f._timer.Dispose(); };
+        f.FormClosed += (_, _) =>
+        {
+            if (_current == f) _current = null;
+            f._timer.Dispose();
+            f._font.Dispose();
+        };
+
+        // Lay out and position before the window is ever visible, so it doesn't flash elsewhere first.
+        var size = f.GetPreferredSize(Size.Empty);
+        var area = Screen.FromPoint(new Point(screen.X, screen.Y)).WorkingArea;
+        int gap = (int)Math.Round(16 * scale);
+        int x = screen.X + gap, y = screen.Y + gap;
+        if (x + size.Width > area.Right) x = screen.X - gap - size.Width;
+        if (y + size.Height > area.Bottom) y = screen.Y - gap - size.Height;
+        f.Location = new Point(Math.Max(area.Left, x), Math.Max(area.Top, y));
+        f.Opacity = 0;
         f.Show();
         // Keeps the popup out of the symbol overlay's change detection and out of later captures.
         LayeredWindow.ExcludeFromCapture(f);
-        var area = Screen.FromPoint(new Point(screen.X, screen.Y)).WorkingArea;
-        int x = screen.X + 16, y = screen.Y + 16;
-        if (x + f.Width > area.Right) x = screen.X - 16 - f.Width;
-        if (y + f.Height > area.Bottom) y = screen.Y - 16 - f.Height;
-        f.Location = new Point(Math.Max(area.Left, x), Math.Max(area.Top, y));
+        f.Opacity = 1;
         f._timer.Start();
     }
 

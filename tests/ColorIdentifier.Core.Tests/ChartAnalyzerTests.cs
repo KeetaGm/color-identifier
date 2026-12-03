@@ -148,6 +148,62 @@ public class ChartAnalyzerTests
     }
 
     [Fact]
+    public void Tight_drag_around_a_pie_keeps_its_largest_slice()
+    {
+        var colors = new[] { Blue, Orange, Gray, Yellow };
+        var sweeps = new[] { 180.0, 90.0, 54.0, 36.0 };
+        var img = TestImage.Blank(310, 310, new Rgb(255, 255, 255));
+        double start = -90;
+        for (int i = 0; i < 4; i++) { img.FillWedge(155, 155, 150, start, sweeps[i], colors[i]); start += sweeps[i]; }
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.Equal(4, r.Legend.Count);
+        Assert.Contains(r.Placements, p => p.Mark == new SymbolMark(SymbolShape.Circle, true, null));
+    }
+
+    [Fact]
+    public void Region_without_a_background_marks_every_color()
+    {
+        var img = TestImage.Blank(200, 200, Blue)
+            .FillRect(100, 0, 100, 100, Orange).FillRect(0, 100, 100, 100, Gray).FillRect(100, 100, 100, 100, Yellow);
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.Equal(4, r.Legend.Count);
+        Assert.Equal(4, r.Placements.Count);
+    }
+
+    [Fact]
+    public void Five_pixel_legend_swatch_gets_a_mark()
+    {
+        var img = TestImage.Blank(300, 200, new Rgb(255, 255, 255))
+            .FillRect(20, 20, 30, 120, Blue).FillRect(100, 170, 5, 5, Blue);
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.Single(PlacementsIn(r, new RectI(100, 170, 5, 5)));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    public void ClearType_text_gets_no_marks(double s)
+    {
+        var img = TestImage.Blank(S(500, s), S(200, s), new Rgb(255, 255, 255))
+            .FillRect(S(20, s), S(20, s), S(30, s), S(150, s), Blue)
+            .ClearTypeText(S(100, s), S(40, s), 20, Rgb.FromHex("#595959"), s)
+            .ClearTypeText(S(100, s), S(100, s), 12, Rgb.FromHex("#262626"), s * 1.4);
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new AnalyzerOptions { Scale = s });
+        Assert.Single(r.Placements);
+    }
+
+    [Fact]
+    public void Gradient_bar_gives_a_small_bounded_number_of_marks()
+    {
+        var img = TestImage.Blank(300, 300, new Rgb(255, 255, 255))
+            .GradientRect(50, 20, 60, 260, Rgb.FromHex("#2F5597"), Rgb.FromHex("#8FAADC"));
+        var r = ChartAnalyzer.Analyze(img.Build(), AppSettings.CreateDefault().Symbols, new());
+        Assert.False(r.TooManyColors);
+        Assert.InRange(r.Legend.Count, 1, 6);
+        Assert.InRange(r.Placements.Count, 1, 6);
+    }
+
+    [Fact]
     public void Unmapped_and_empty_regions_produce_nothing()
     {
         var map = AppSettings.CreateDefault().Symbols;

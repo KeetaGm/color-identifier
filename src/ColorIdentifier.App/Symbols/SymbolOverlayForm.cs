@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using ColorIdentifier.App.Capture;
 using ColorIdentifier.App.Native;
 using ColorIdentifier.Core.Analysis;
+using ColorIdentifier.Core.Colors;
 
 namespace ColorIdentifier.App.Symbols;
 
@@ -16,7 +17,8 @@ public sealed class SymbolOverlayForm : Form
 {
     private readonly RectI _region;
     private readonly AnalysisResult _result;
-    private readonly PixelImage _baseline;
+    private readonly Rgb[] _baseline;      // ChangeDetector samples of the marked content
+    private Bitmap? _buffer;               // reused for every change check
     private readonly double _scale;
     private readonly Rectangle _legendRect;   // screen coordinates
     private readonly System.Windows.Forms.Timer _watch = new() { Interval = 500 };
@@ -25,7 +27,7 @@ public sealed class SymbolOverlayForm : Form
     {
         _region = region;
         _result = result;
-        _baseline = baseline;
+        _baseline = ChangeDetector.Sample(baseline);
         _scale = ScreenCapture.ScaleAt(region);
 
         FormBorderStyle = FormBorderStyle.None;
@@ -73,6 +75,7 @@ public sealed class SymbolOverlayForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _watch.Dispose();
+        _buffer?.Dispose();
         base.OnFormClosed(e);
     }
 
@@ -80,8 +83,9 @@ public sealed class SymbolOverlayForm : Form
     {
         try
         {
-            var now = ScreenCapture.CaptureArea(_region);
-            if (ChangeDetector.HasChanged(_baseline, now)) Close();
+            _buffer ??= ScreenCapture.NewBuffer(_region);
+            ScreenCapture.CaptureInto(_buffer, _region);
+            if (ChangeDetector.HasChanged(_baseline, ScreenCapture.Sample(_buffer, ChangeDetector.Step))) Close();
         }
         catch (Exception ex) when (ex is ExternalException or ArgumentException or InvalidOperationException)
         {

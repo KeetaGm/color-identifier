@@ -5,7 +5,7 @@ static class Program
     [STAThread]
     static void Main()
     {
-        using var mutex = new Mutex(true, @"Global\ColorIdentifier.SingleInstance", out var isFirst);
+        using var mutex = new Mutex(true, @"Local\ColorIdentifier.SingleInstance", out var isFirst);
         if (!isFirst) return;
 
         ApplicationConfiguration.Initialize();

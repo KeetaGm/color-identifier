@@ -36,6 +36,8 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("ตั้งค่า…", null, (_, _) => OpenSettings());
         menu.Items.Add("ออก", null, (_, _) => ExitThread());
+        // While a picker or the settings window is open, the menu would act behind it.
+        menu.Opening += (_, e) => e.Cancel = _busy;
 
         _tray = new NotifyIcon
         {
@@ -129,7 +131,11 @@ public sealed class TrayApp : ApplicationContext
                 try { pickedOrNull = CaptureOverlayForm.PickRectangle(frozen); }
                 finally { if (panelWasVisible) _keyPanel!.Show(); }
                 if (pickedOrNull is not { } picked) return;
-                if (picked.Width < 10 || picked.Height < 10) return;
+                if (picked.Width < 10 || picked.Height < 10)
+                {
+                    ShowBalloon("ไม่พบสีที่ต้องแปะในกรอบนี้", ToolTipIcon.Info);
+                    return;
+                }
                 region = picked;
                 var origin = CoordinateMap.ToImage(new PointI(region.X, region.Y), ScreenCapture.VirtualScreen);
                 image = ScreenCapture.ToPixelImage(frozen, new RectI(origin.X, origin.Y, region.Width, region.Height));
@@ -175,6 +181,7 @@ public sealed class TrayApp : ApplicationContext
 
     private void ToggleKeyPanel()
     {
+        if (_busy) return; // the panel would appear above the picker or the settings window
         var panel = KeyPanel;
         if (panel.Visible) panel.Hide();
         else panel.Show();
@@ -201,7 +208,8 @@ public sealed class TrayApp : ApplicationContext
     {
         if (_busy) return;
         _busy = true;
-        AppSettings? edited;
+        AppSettings? edited = null;
+        bool reopen;
         try
         {
             // Our own hotkeys would swallow key combos typed into the hotkey boxes.
@@ -220,8 +228,10 @@ public sealed class TrayApp : ApplicationContext
         finally
         {
             _busy = false;
+            // Always re-register, even if the settings window failed.
+            reopen = !RegisterHotkeys() && edited is not null;
         }
-        if (!RegisterHotkeys() && edited is not null) OpenSettings();
+        if (reopen) OpenSettings();
     }
 
     private static Icon LoadAppIcon()

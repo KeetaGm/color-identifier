@@ -48,6 +48,19 @@ public class AnalysisPartsTests
     }
 
     [Fact]
+    public void ChangeDetector_on_samples_matches_full_images()
+    {
+        var a = TestImage.Blank(100, 100, new Rgb(255, 255, 255)).Build();
+        var small = TestImage.Blank(100, 100, new Rgb(255, 255, 255)).FillRect(0, 0, 10, 10, new Rgb(0, 0, 0)).Build();
+        var big = TestImage.Blank(100, 100, new Rgb(255, 255, 255)).FillRect(0, 0, 30, 30, new Rgb(0, 0, 0)).Build();
+        var sa = ChangeDetector.Sample(a);
+        Assert.Equal(25 * 25, sa.Length);
+        Assert.False(ChangeDetector.HasChanged(sa, ChangeDetector.Sample(small)));
+        Assert.True(ChangeDetector.HasChanged(sa, ChangeDetector.Sample(big)));
+        Assert.True(ChangeDetector.HasChanged(sa, ChangeDetector.Sample(TestImage.Blank(90, 100, new Rgb(255, 255, 255)).Build())));
+    }
+
+    [Fact]
     public void Legend_goes_outside_right_then_left_then_inside()
     {
         var screen = new RectI(0, 0, 1920, 1080);

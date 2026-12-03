@@ -127,12 +127,6 @@ public sealed class KeyPanelForm : Form
         Save();
     }
 
-    protected override void OnVisibleChanged(EventArgs e)
-    {
-        base.OnVisibleChanged(e);
-        if (IsHandleCreated) Save();
-    }
-
     private void Save()
     {
         _settings.KeyPanel.X = Left;

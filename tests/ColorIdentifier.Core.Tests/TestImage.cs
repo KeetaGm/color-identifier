@@ -95,6 +95,37 @@ public sealed class TestImage
         return this;
     }
 
+    /// <summary>Fake text with ClearType-style colored fringes on the left (reddish) and right (bluish) of each stroke.</summary>
+    public TestImage ClearTypeText(int x, int y, int chars, Rgb c, double scale)
+    {
+        var before = (Rgb[])_px.Clone();
+        Text(x, y, chars, c, scale);
+        var red = new Rgb(0xE8, 0xB0, 0xA8);
+        var blue = new Rgb(0xA8, 0xB8, 0xE8);
+        for (int yy = 0; yy < _h; yy++)
+            for (int xx = 1; xx < _w - 1; xx++)
+            {
+                int i = yy * _w + xx;
+                if (_px[i] != c || before[i] == c) continue;
+                if (_px[i - 1] != c) _px[i - 1] = red;
+                if (_px[i + 1] != c) _px[i + 1] = blue;
+            }
+        return this;
+    }
+
+    /// <summary>Vertical gradient fill from <paramref name="top"/> to <paramref name="bottom"/>.</summary>
+    public TestImage GradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom)
+    {
+        for (int yy = 0; yy < h; yy++)
+        {
+            double t = h == 1 ? 0 : (double)yy / (h - 1);
+            var c = new Rgb((byte)Math.Round(top.R + (bottom.R - top.R) * t),
+                (byte)Math.Round(top.G + (bottom.G - top.G) * t), (byte)Math.Round(top.B + (bottom.B - top.B) * t));
+            FillRect(x, y + yy, w, 1, c);
+        }
+        return this;
+    }
+
     /// <summary>1 px rectangle outline.</summary>
     public TestImage Outline(int x, int y, int w, int h, Rgb c) =>
         Line(x, y, x + w - 1, y, 1, c).Line(x, y + h - 1, x + w - 1, y + h - 1, 1, c)

@@ -9,7 +9,7 @@ public sealed record AnalyzerOptions
     public double Scale { get; init; } = 1.0;
     public double ClusterDeltaE { get; init; } = 5;
     public int MinSeedPixels { get; init; } = 20;
-    public int MinAreaPixels { get; init; } = 30;
+    public int MinAreaPixels { get; init; } = 16;
     /// <summary>An area must reach at least this far (px) from its edge; text strokes are 1–2 px deep.</summary>
     public int MinAreaDepth { get; init; } = 3;
     /// <summary>More distinct colors than this means a photo or gradient, not a chart.</summary>
