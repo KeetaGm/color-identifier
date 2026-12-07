@@ -8,6 +8,7 @@ using ColorIdentifier.Core.Analysis;
 using ColorIdentifier.Core.Localization;
 using ColorIdentifier.Core.Naming;
 using ColorIdentifier.Core.Settings;
+using ColorIdentifier.Core.Startup;
 
 namespace ColorIdentifier.App;
 
@@ -18,6 +19,8 @@ public sealed class TrayApp : ApplicationContext
     private readonly SettingsStore _store = new(SettingsStore.DefaultPath);
     private readonly NotifyIcon _tray;
     private readonly HotkeyManager _hotkeys = new();
+    private readonly StartupRegistration _startup =
+        new(new RegistryRunKey(), Environment.ProcessPath ?? Application.ExecutablePath);
     private AppSettings _settings;
     private bool _busy;
     private SymbolOverlayForm? _overlay;
@@ -307,7 +310,11 @@ public sealed class TrayApp : ApplicationContext
         {
             // Our own hotkeys would swallow key combos typed into the hotkey boxes.
             _hotkeys.UnregisterAll();
+            bool startsWithWindows = StartsWithWindows();
+            _settings.StartWithWindows = startsWithWindows;
             edited = SettingsForm.Edit(_settings);
+            if (edited is not null && edited.StartWithWindows != startsWithWindows)
+                ApplyStartWithWindows(edited.StartWithWindows);
             if (edited is not null)
             {
                 edited.KeyPanel.Visible = _keyPanel?.Visible == true;
@@ -325,6 +332,21 @@ public sealed class TrayApp : ApplicationContext
             reopen = !RegisterHotkeys() && edited is not null;
         }
         if (reopen) OpenSettings();
+    }
+
+    private bool StartsWithWindows()
+    {
+        try { return _startup.IsEnabled; }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    private void ApplyStartWithWindows(bool on)
+    {
+        try { _startup.SetEnabled(on); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            ShowBalloon(T.StartupFailed, ToolTipIcon.Warning);
+        }
     }
 
     private static Icon LoadAppIcon()

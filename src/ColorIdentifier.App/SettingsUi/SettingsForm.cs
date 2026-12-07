@@ -17,6 +17,7 @@ public sealed class SettingsForm : Form
     private readonly Dictionary<BasicColor, ComboBox> _shapeBoxes = [];
     private readonly TrackBar _opacity = new() { Minimum = 30, Maximum = 100, TickFrequency = 10, Width = 220 };
     private readonly Label _opacityValue = new() { AutoSize = true };
+    private readonly CheckBox _startWithWindows = new() { AutoSize = true };
 
     private SettingsForm(AppSettings current)
     {
@@ -47,6 +48,7 @@ public sealed class SettingsForm : Form
         left.Controls.Add(HotkeyGroup());
         left.Controls.Add(LevelGroup());
         left.Controls.Add(PanelGroup());
+        left.Controls.Add(StartupGroup());
         columns.Controls.Add(left);
         columns.Controls.Add(SymbolGroup());
         root.Controls.Add(columns);
@@ -128,6 +130,14 @@ public sealed class SettingsForm : Form
         return Group(_t.GroupPanel, p);
     }
 
+    private GroupBox StartupGroup()
+    {
+        _startWithWindows.Text = _t.StartWithWindows;
+        var p = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        p.Controls.Add(_startWithWindows);
+        return Group(_t.GroupStartup, p);
+    }
+
     private GroupBox SymbolGroup()
     {
         var t = Table(4);
@@ -200,6 +210,7 @@ public sealed class SettingsForm : Form
             var d = AppSettings.CreateDefault();
             d.KeyPanel = _work.KeyPanel;
             d.Language = _work.Language;
+            d.StartWithWindows = _work.StartWithWindows; // "defaults" don't touch Windows' start-up list
             LoadValues(d);
         };
         p.Controls.AddRange([save, cancel, reset]);
@@ -219,6 +230,7 @@ public sealed class SettingsForm : Form
             combo.SelectedIndex = s.Symbols.GetValueOrDefault(color) is { } shape ? (int)shape + 1 : 0;
         _opacity.Value = (int)Math.Round(Math.Clamp(s.KeyPanel.Opacity, 0.3, 1.0) * 100);
         _opacityValue.Text = $"{_opacity.Value}%";
+        _startWithWindows.Checked = s.StartWithWindows;
     }
 
     private void TrySave()
@@ -246,6 +258,7 @@ public sealed class SettingsForm : Form
         _work.DetailLevel = (DetailLevel)(Array.FindIndex(_levels, r => r.Checked) + 1);
         foreach (var (color, combo) in _shapeBoxes) _work.Symbols[color] = SelectedShape(combo);
         _work.KeyPanel.Opacity = _opacity.Value / 100.0;
+        _work.StartWithWindows = _startWithWindows.Checked;
     }
 
     private void ShowProblems(IEnumerable<string> problems) =>

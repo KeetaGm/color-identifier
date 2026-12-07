@@ -29,6 +29,12 @@ public sealed class AppSettings
     public Dictionary<BasicColor, SymbolShape?> Symbols { get; set; } = DefaultSymbols();
     public KeyPanelSettings KeyPanel { get; set; } = new();
 
+    /// <summary>
+    /// Mirrors Windows' own start-up list for the settings window. Never written to settings.json: Windows'
+    /// list is the only record, so it can't disagree with what Windows actually does.
+    /// </summary>
+    public bool StartWithWindows { get; set; }
+
     public static AppSettings CreateDefault() => new();
 
     /// <summary>A deep copy, for editing in the settings window without touching the live settings.</summary>
@@ -40,6 +46,7 @@ public sealed class AppSettings
         CaptureMarked = CaptureMarked,
         DetailLevel = DetailLevel,
         Language = Language,
+        StartWithWindows = StartWithWindows,
         Symbols = new Dictionary<BasicColor, SymbolShape?>(Symbols),
         KeyPanel = new KeyPanelSettings
         {

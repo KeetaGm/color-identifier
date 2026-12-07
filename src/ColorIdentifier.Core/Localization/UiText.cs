@@ -59,6 +59,9 @@ public sealed class UiText
     public required string GroupDetail { get; init; }
     public required Func<int, string> LevelLabel { get; init; }
     public required string GroupPanel { get; init; }
+    public required string GroupStartup { get; init; }
+    public required string StartWithWindows { get; init; }
+    public required string StartupFailed { get; init; }
     public required string PanelOpacity { get; init; }
     public required string GroupSymbols { get; init; }
     public required string NoSymbol { get; init; }
@@ -122,6 +125,9 @@ public sealed class UiText
         GroupDetail = "ความละเอียดชื่อสี",
         LevelLabel = level => $"ระดับ {level}",
         GroupPanel = "แผงสัญลักษณ์",
+        GroupStartup = "การเริ่มต้น",
+        StartWithWindows = "เปิดโปรแกรมพร้อม Windows",
+        StartupFailed = "ตั้งค่าเปิดพร้อม Windows ไม่สำเร็จ",
         PanelOpacity = "ความทึบของแผง",
         GroupSymbols = "สัญลักษณ์ของแต่ละสี",
         NoSymbol = "ไม่ต้องแปะ",
@@ -199,6 +205,9 @@ public sealed class UiText
         GroupDetail = "Color name detail",
         LevelLabel = level => $"Level {level}",
         GroupPanel = "Symbol panel",
+        GroupStartup = "Startup",
+        StartWithWindows = "Start with Windows",
+        StartupFailed = "Could not change the Start with Windows setting",
         PanelOpacity = "Panel opacity",
         GroupSymbols = "Symbol for each color",
         NoSymbol = "No symbol",
