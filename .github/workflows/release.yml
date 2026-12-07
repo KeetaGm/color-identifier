@@ -1,9 +1,11 @@
 # Builds, tests and publishes a GitHub Release when a version tag (v1.2.3) is pushed.
+# Run it by hand (Actions → Release → Run workflow) to only build and test, without releasing.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,9 +14,9 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
@@ -24,7 +26,7 @@ jobs:
       - name: Build both downloads
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = '${{ github.ref_type }}' -eq 'tag' ? '${{ github.ref_name }}'.TrimStart('v') : '0.0.0-dev'
           $app = 'src/ColorIdentifier.App'
           # Small: needs the .NET 8 Desktop Runtime on the PC.
           dotnet publish $app -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true `
@@ -38,6 +40,7 @@ jobs:
           Copy-Item out/standalone/ColorIdentifier.exe dist/ColorIdentifier-standalone.exe
 
       - name: Publish release
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
