@@ -11,13 +11,20 @@ It works on anything on screen (Excel, PowerPoint, PDFs, web pages) because it r
 
 ---
 
-## Requirements
+## Download
 
-- Windows 10 (version 2004 or later) or Windows 11, 64-bit
-- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64)
-- To build from source: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+Get the latest version from the **[Releases page](../../releases/latest)**. Download one file and double-click it:
 
-## Build and run
+| File | Size | Use it if… |
+|---|---|---|
+| **ColorIdentifier-standalone.exe** | ~70 MB | You just want it to work. Nothing else to install. |
+| **ColorIdentifier.exe** | ~0.3 MB | You already have the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). |
+
+Requires Windows 10 (version 2004 or later) or Windows 11, 64-bit. Put the file somewhere permanent (for example `Documents\ColorIdentifier`) before turning on **Start with Windows**.
+
+## Build from source
+
+You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
 git clone https://github.com/KeetaGm/color-identifier.git
@@ -26,7 +33,11 @@ dotnet publish src/ColorIdentifier.App -c Release -o publish
 .\publish\ColorIdentifier.exe
 ```
 
-The result is a single file, `publish\ColorIdentifier.exe` (about 300 KB). Nothing else needs installing.
+The result is a single file, `publish\ColorIdentifier.exe` (about 300 KB), which needs the .NET 8 Desktop Runtime.
+
+New releases are built by GitHub Actions: pushing a tag such as `v1.1.0` runs the tests, builds both downloads and creates the release.
+
+## Running it
 
 When it starts, no window opens. The app lives in the **notification area** (system tray) next to the clock as a three-color circle icon. If you don't see it, click the **^** arrow. Only one copy runs at a time.
 

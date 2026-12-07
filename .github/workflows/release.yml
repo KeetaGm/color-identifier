@@ -1,0 +1,60 @@
+# Builds, tests and publishes a GitHub Release when a version tag (v1.2.3) is pushed.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Build both downloads
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $app = 'src/ColorIdentifier.App'
+          # Small: needs the .NET 8 Desktop Runtime on the PC.
+          dotnet publish $app -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true `
+            -p:Version=$version -o out/small
+          # Standalone: .NET included, runs on any 64-bit Windows 10/11.
+          dotnet publish $app -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+            -p:Version=$version -o out/standalone
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item out/small/ColorIdentifier.exe dist/ColorIdentifier.exe
+          Copy-Item out/standalone/ColorIdentifier.exe dist/ColorIdentifier-standalone.exe
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ github.ref_name }}'
+          $notes = @"
+          ## Download
+
+          | File | Size | Use it if… |
+          |---|---|---|
+          | **ColorIdentifier-standalone.exe** | ~70 MB | You just want it to work. Nothing else to install. |
+          | **ColorIdentifier.exe** | ~0.3 MB | You already have the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). |
+
+          Download one file and double-click it. The app appears in the notification area (next to the clock).
+          See the [README](https://github.com/${{ github.repository }}#readme) for how to use it.
+
+          The exe is not code-signed, so Windows SmartScreen may warn the first time ("More info" → "Run anyway").
+          "@
+          gh release create $version dist/ColorIdentifier-standalone.exe dist/ColorIdentifier.exe `
+            --title "Color Identifier $version" --notes $notes
