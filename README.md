@@ -196,3 +196,7 @@ Run the tests with:
 ```powershell
 dotnet test
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 KeetaGm. You may use, copy, modify and distribute this software, including commercially, as long as the copyright notice and license text are kept.
